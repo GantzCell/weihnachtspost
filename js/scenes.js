@@ -80,7 +80,7 @@ function grundszene(palette) {
   sonne.position.set(-9, 16, 13);
   sonne.castShadow = true;
   sonne.shadow.mapSize.set(1024, 1024);
-  Object.assign(sonne.shadow.camera, { left: -15, right: 15, top: 15, bottom: -8, near: 1, far: 50 });
+  Object.assign(sonne.shadow.camera, { left: -15, right: 15, top: 17, bottom: -10, near: 1, far: 55 });
   sonne.shadow.normalBias = 0.05;
   scene.add(sonne);
   const sterne = punktwolke(260, 0.9, 0xffffff);
@@ -275,7 +275,7 @@ function lochblech(rx) {
 function baueTerrasse(ziel, q) {
   const links = -5.05, rechts = 1.4, vorne = 4.35, hoch = 0.95, mitte = -1.75, breit = rechts - links;
   const diele = [m('#6b4a38'), m('#7a5642')], stahl = m(0xb9c0ca, { metalness: 0.7, roughness: 0.3 }), balken = m('#a35f34'), schiefer = m('#34363d'), teak = m('#8f5530'), weiss = m(0xffffff, { roughness: 0.4 });
-  q.setze(m('#e9e2d6'), links + breit / 2, hoch / 2 - 0.06, vorne / 2, breit, hoch - 0.1, vorne - 0.1);
+  q.setze(m('#e9e2d6'), links + breit / 2, hoch - 0.2, vorne / 2, breit, 0.22, vorne - 0.04);
   for (let i = 0; i < 17; i++) q.setze(diele[i % 2], links + breit / 2, hoch - 0.05, 0.16 + i * 0.257, breit, 0.1, 0.24);
   // Schnee nur am Rand, der Rest ist gefegt
   q.setze(schnee, links + breit / 2, hoch + 0.03, vorne - 0.12, breit, 0.1, 0.24);
@@ -293,13 +293,12 @@ function baueTerrasse(ziel, q) {
   for (const x of [links + 0.1, rechts - 0.1]) q.setze(balken, x, 2.55, vorne - 0.18, 0.2, 3.2, 0.2);
   q.setze(balken, links + breit / 2, 4.2, vorne - 0.18, breit + 0.5, 0.24, 0.22);
   q.setze(schnee, links + breit / 2, 4.38, vorne - 0.18, breit + 0.5, 0.14, 0.26);
-  // Sparren vom Balken bis aufs Hausdach, dazu das Geländer auf der Türseite
+  // Sparren vom Balken bis aufs Hausdach, dazu das Geländer rechts
   for (let i = 0; i < 6; i++) { const x = links + 0.1 + i * (breit - 0.2) / 5; q.setze(balken, x, 4.24, 1.85, 0.13, 0.16, 4.7); q.setze(schnee, x, 4.35, 1.85, 0.15, 0.07, 4.7); }
-  const seite2 = netz(ziel, new T.PlaneGeometry(2.3, 0.72), lochblech(1.4), rechts, hoch + 0.5, vorne - 1.2);
+  const seite2 = netz(ziel, new T.PlaneGeometry(vorne - 0.1, 0.72), lochblech(2.6), rechts, hoch + 0.5, vorne / 2);
   seite2.rotation.y = Math.PI / 2;
-  rohr(rechts, vorne - 1.2, 2.3, false);
-  q.setze(stahl, rechts, hoch + 0.5, vorne - 2.35, 0.07, 1.02, 0.07);
-  for (let i = 0; i < 3; i++) q.setze(diele[i % 2], rechts + 0.2 + i * 0.3, hoch - 0.2 - i * 0.24, 1, 0.34, 0.1, 1.5);
+  rohr(rechts, vorne / 2, vorne, false);
+  q.setze(stahl, rechts, hoch + 0.5, vorne / 2, 0.07, 1.02, 0.07);
   const punkte = Array.from({ length: 9 }, (_, i) => v(links + 0.1 + i * (breit - 0.2) / 8, i % 2 ? 3.8 : 4.06, vorne - 0.05));
   lichterkette(ziel, punkte, 34, [0xffd27a]);
   const spiel = new T.Group();
@@ -377,18 +376,21 @@ function baueTerrasse(ziel, q) {
 function hausszene() {
   const scene = grundszene('winter'), q = new Quader(scene);
   boden(scene, paletten.winter.boden);
-  // Weißes Haus mit Ockersockel, Ziegeldach und Holzgaube
+  // Haus am Hang: Untergeschoss zum Garten, Erdgeschoss mit Balkon, Dachgeschoss mit Gaube.
+  // Alles ab Erdgeschoss hängt in einer Gruppe, die um die Höhe des Untergeschosses angehoben ist.
+  const U = 2.35, haus = new T.Group(), qh = new Quader(haus);
+  haus.position.y = U;
+  scene.add(haus);
   const wand = m('#f4f1ea'), sockel = m('#c99a52'), ziegel = m('#b9573a'), altholz = m('#5a3a28'), bretter = m('#7b5034'), laden = m('#6d2b2a'), mauer = m('#a39a8d');
-  q.setze(wand, 0, 1.8, -3, 10, 3.6, 6);
-  q.setze(sockel, 0, 0.45, -3, 10.12, 0.9, 6.12);
+  qh.setze(wand, 0, 1.8, -3, 10, 3.6, 6);
   const giebel = new T.Shape([new T.Vector2(-3, 0), new T.Vector2(3, 0), new T.Vector2(0, 3)]);
   const gg = new T.ExtrudeGeometry(giebel, { depth: 10, bevelEnabled: false });
   gg.rotateY(Math.PI / 2); gg.translate(-5, 3.6, -3);
-  netz(scene, gg, wand, 0, 0, 0);
+  netz(haus, gg, wand, 0, 0, 0);
   // Auf der Dachschräge: s = Abstand vom First nach unten, first = vordere Seite
   const schraege = (x, s, hoch) => v(x, 6.74 - s * Math.SQRT1_2 + hoch * Math.SQRT1_2, -3 + s * Math.SQRT1_2 + hoch * Math.SQRT1_2);
   const aufDach = (geo, material, x, s, hoch, seite = 1) => {
-    const o = schraege(x, s, hoch), n = netz(scene, geo, material, o.x, o.y, seite > 0 ? o.z : -6 - o.z);
+    const o = schraege(x, s, hoch), n = netz(haus, geo, material, o.x, o.y, seite > 0 ? o.z : -6 - o.z);
     n.rotation.x = seite * Math.PI / 4;
     return n;
   };
@@ -400,15 +402,15 @@ function hausszene() {
   }
   // Liegengebliebener Schnee auf den Ziegeln
   [[-4.5, 1.5, 0.95], [-3.4, 1.35, 0.8], [1.5, 1.4, 1.1], [4.2, 1.45, 1.1], [-4.6, 4.2, 0.85], [0.3, 4.3, 1.2], [2.8, 4.2, 1]].forEach(([x, w, r]) => { const f = aufDach(new T.SphereGeometry(1, 16, 8), schnee, x, w, 0.1); f.scale.set(r, 0.13, 0.48); });
-  q.setze(schnee, 0, 6.88, -3, 11.1, 0.34, 0.75);
+  qh.setze(schnee, 0, 6.88, -3, 11.1, 0.34, 0.75);
   // Gaube mit Holzverkleidung
-  q.setze(altholz, -1.2, 5.12, -1.6, 3.7, 1.3, 1.75);
-  for (let i = 0; i < 15; i++) q.setze(i % 2 ? bretter : altholz, -2.93 + i * 0.247, 5.12, -0.71, 0.22, 1.28, 0.05);
+  qh.setze(altholz, -1.2, 5.12, -1.6, 3.7, 1.3, 1.75);
+  for (let i = 0; i < 15; i++) qh.setze(i % 2 ? bretter : altholz, -2.93 + i * 0.247, 5.12, -0.71, 0.22, 1.28, 0.05);
   for (const x of [-1.85, -0.55]) {
-    q.setze(wand, x, 5.17, -0.67, 0.92, 0.98, 0.06); q.setze(warm, x, 5.17, -0.63, 0.78, 0.84, 0.05);
-    q.setze(wand, x, 5.17, -0.59, 0.05, 0.84, 0.04); q.setze(wand, x, 5.25, -0.59, 0.78, 0.05, 0.04);
+    qh.setze(wand, x, 5.17, -0.67, 0.92, 0.98, 0.06); qh.setze(warm, x, 5.17, -0.63, 0.78, 0.84, 0.05);
+    qh.setze(wand, x, 5.17, -0.59, 0.05, 0.84, 0.04); qh.setze(wand, x, 5.25, -0.59, 0.78, 0.05, 0.04);
   }
-  for (const [material, hoch, dick] of [[pfannen, 5.86, 0.12], [schnee, 5.99, 0.18]]) netz(scene, new T.BoxGeometry(4.1, dick, 2.1), material, -1.2, hoch, -1.42).rotation.x = 0.16;
+  for (const [material, hoch, dick] of [[pfannen, 5.86, 0.12], [schnee, 5.99, 0.18]]) netz(haus, new T.BoxGeometry(4.1, dick, 2.1), material, -1.2, hoch, -1.42).rotation.x = 0.16;
   // Dachfenster
   for (const [x, w, b, h] of [[-4, 2.9, 0.75, 0.95], [1.75, 2.7, 1.05, 1.35]]) {
     aufDach(new T.BoxGeometry(b + 0.2, 0.16, h + 0.2), m('#6f7480'), x, w, 0.14);
@@ -416,28 +418,73 @@ function hausszene() {
   }
   // Heller Kamin
   const kx = 3;
-  q.setze(m('#d9d0bf'), kx, 7.1, -3, 1.15, 2.4, 1.05);
-  q.setze(stein, kx, 8.36, -3, 1.4, 0.2, 1.3);
-  q.setze(schnee, kx - 0.6, 8.52, -3, 0.22, 0.16, 1.3);
-  q.setze(schnee, kx + 0.6, 8.52, -3, 0.22, 0.16, 1.3);
-  for (const s of [-1, 1]) q.setze(schnee, kx, 8.52, -3 + s * 0.55, 1.4, 0.16, 0.2);
-  q.setze(m(0x120f14), kx, 8.45, -3, 0.95, 0.04, 0.85);
-  const terrasse = baueTerrasse(scene, q);
-  q.setze(altholz, 4.3, 2.2, 0.04, 0.95, 1.3, 0.1); q.setze(warm, 4.3, 2.2, 0.08, 0.78, 1.12, 0.08);
-  q.setze(altholz, 4.3, 2.2, 0.13, 0.06, 1.12, 0.05); q.setze(altholz, 4.3, 2.3, 0.13, 0.78, 0.06, 0.05);
-  q.setze(schnee, 4.3, 1.53, 0.18, 1.1, 0.12, 0.34);
-  tuer(scene, q, 2.6, 0.18, 0.06, '#7a4527');
-  q.setze(stein, 2.6, 0.09, 0.85, 2.3, 0.18, 1.6);
+  qh.setze(m('#d9d0bf'), kx, 7.1, -3, 1.15, 2.4, 1.05);
+  qh.setze(stein, kx, 8.36, -3, 1.4, 0.2, 1.3);
+  qh.setze(schnee, kx - 0.6, 8.52, -3, 0.22, 0.16, 1.3);
+  qh.setze(schnee, kx + 0.6, 8.52, -3, 0.22, 0.16, 1.3);
+  for (const s of [-1, 1]) qh.setze(schnee, kx, 8.52, -3 + s * 0.55, 1.4, 0.16, 0.2);
+  qh.setze(m(0x120f14), kx, 8.45, -3, 0.95, 0.04, 0.85);
+  const terrasse = baueTerrasse(haus, qh);
+  // Gartenseite: Fenster mit Läden neben der Terrasse, die Haustür liegt auf der anderen Seite
+  const fx = 3.25;
+  qh.setze(altholz, fx, 2.1, 0.04, 1.45, 1.4, 0.1);
+  qh.setze(warm, fx, 2.1, 0.08, 1.25, 1.2, 0.08);
+  qh.setze(altholz, fx, 2.1, 0.13, 0.07, 1.2, 0.05); qh.setze(altholz, fx, 2.1, 0.13, 1.25, 0.07, 0.05);
+  qh.setze(schnee, fx, 1.38, 0.18, 1.6, 0.13, 0.36);
+  for (const s of [-1, 1]) { qh.setze(laden, fx + s * 1.02, 2.1, 0.06, 0.52, 1.4, 0.08); for (let i = 0; i < 6; i++) qh.setze(altholz, fx + s * 1.02, 1.6 + i * 0.2, 0.11, 0.42, 0.04, 0.03); }
+  const schein = new T.PointLight(0xffbf66, 12, 8, 1.7);
+  schein.position.set(fx, 2.8, 1.5);
+  haus.add(schein);
+  qh.fertig();
+
+  // Untergeschoss mit Ausgang unter dem Balkon
+  const decke = U + 0.95;
+  q.setze(sockel, 0, decke / 2, -3, 10.06, decke, 6.06);
+  q.setze(stein, 0, 0.14, -3, 10.2, 0.28, 6.2);
+  q.setze(wand, 0, decke, 0.04, 10.12, 0.12, 0.1);
+  const kellerfenster = (x, b) => {
+    q.setze(altholz, x, 1.65, 0.06, b + 0.2, 1.3, 0.1); q.setze(warm, x, 1.65, 0.1, b, 1.1, 0.08);
+    q.setze(altholz, x, 1.65, 0.15, 0.06, 1.1, 0.04); q.setze(schnee, x, 0.98, 0.18, b + 0.3, 0.1, 0.3);
+  };
+  kellerfenster(-3.9, 1.1); kellerfenster(3.25, 1.3);
+  q.setze(altholz, -1.75, 1.32, 0.06, 1.35, 2.4, 0.12);
+  q.setze(m('#7a4527'), -1.75, 0.7, 0.12, 1.12, 0.95, 0.08);
+  q.setze(warm, -1.75, 1.8, 0.12, 1.12, 1.15, 0.08);
+  q.setze(altholz, -1.75, 1.8, 0.17, 0.06, 1.15, 0.03);
+  netz(scene, new T.SphereGeometry(0.05, 10, 8), mat.gold, -1.3, 1.12, 0.22);
+  const unten = new T.PointLight(0xffb95e, 16, 9, 1.6);
+  unten.position.set(-1.75, 2.5, 2.2);
+  scene.add(unten);
+  // Stützen tragen den Balkon, darunter Pflaster und Brennholz
+  for (const x of [-4.85, -1.82, 1.2]) { q.setze(m('#a35f34'), x, decke / 2 - 0.1, 4.1, 0.24, decke - 0.2, 0.24); q.setze(stein, x, 0.14, 4.1, 0.44, 0.28, 0.44); }
+  q.setze(m('#8f5530'), -1.82, decke - 0.26, 4.1, 6.4, 0.24, 0.2);
+  q.setze(m('#a9a49c'), -1.82, 0.04, 2.1, 6.4, 0.1, 4.2);
+  const scheit = new T.CylinderGeometry(0.13, 0.13, 0.7, 9);
+  scheit.rotateX(Math.PI / 2);
+  for (let i = 0; i < 18; i++) netz(scene, scheit, i % 3 ? bretter : m('#c79a6a'), 0.05 + (i % 6) * 0.24 + (Math.floor(i / 6) % 2) * 0.12, 0.24 + Math.floor(i / 6) * 0.23, 0.6);
+  lichterkette(scene, [v(-4.95, decke - 0.3, 4.3), v(-3.4, decke - 0.6, 4.32), v(-1.82, decke - 0.34, 4.3), v(-0.3, decke - 0.6, 4.32), v(1.3, decke - 0.3, 4.3)], 26, [0xffd27a, 0xff7a5c, 0x9fd4ff]);
+  // Garten: Trittsteine zum Tor, verschneite Beete
+  for (let i = 0; i < 6; i++) { const t = netz(scene, new T.CylinderGeometry(0.42, 0.46, 0.09, 9), stein, -1.5 + i * 0.75 + Math.sin(i * 2) * 0.12, 0.05, 4.9 + i * 0.6); t.scale.z = 0.75; }
+  for (const [x, z] of [[-5.2, 6.3], [-2.9, 6.5]]) { q.setze(altholz, x, 0.2, z, 1.9, 0.4, 1.1); q.setze(schnee, x, 0.43, z, 1.75, 0.14, 0.95); for (let i = 0; i < 4; i++) netz(scene, new T.SphereGeometry(0.17, 9, 7), nadel, x - 0.6 + i * 0.4, 0.58, z + (i % 2 ? 0.2 : -0.2)); }
+
+  // Der Hang steigt neben dem Haus bis zur Straße auf der anderen Seite an
+  const strasse = decke, hangtiefe = 7;
+  const hang = z => strasse * Math.min(1, Math.max(0, (0.4 - z) / hangtiefe));
+  const winkel = Math.atan(strasse / hangtiefe), weiss = m(paletten.winter.boden, { roughness: 1 });
+  const flaeche = netz(scene, new T.PlaneGeometry(120, hangtiefe / Math.cos(winkel)), weiss, 0, strasse / 2, 0.4 - hangtiefe / 2);
+  flaeche.rotation.x = -Math.PI / 2 + winkel; flaeche.castShadow = false;
+  const plateau = netz(scene, new T.PlaneGeometry(160, 70), weiss, 0, strasse, 0.4 - hangtiefe - 35);
+  plateau.rotation.x = -Math.PI / 2; plateau.castShadow = false;
   // Gekreuzter Holzzaun auf einer niedrigen Mauer, in der Mitte offen
   for (const s of [-1, 1]) {
-    const mitte = s * 5.5 + 2.6;
-    q.setze(mauer, mitte, 0.25, 5.4, 8.4, 0.5, 0.36);
-    q.setze(schnee, mitte, 0.54, 5.4, 8.5, 0.1, 0.44);
-    for (const h of [0.78, 1.18]) q.setze(altholz, mitte, h, 5.4, 8.3, 0.06, 0.05);
-    for (let i = 0; i < 22; i++) for (const k of [-1, 1]) q.setze(bretter, mitte - 4 + i * 0.38, 0.98, 5.4 + k * 0.05, 0.075, 1.05, 0.06, 0, k * 0.5);
-    q.setze(mauer, s * 1.35 + 2.6, 0.75, 5.4, 0.38, 1.5, 0.42); q.setze(schnee, s * 1.35 + 2.6, 1.56, 5.4, 0.46, 0.14, 0.5);
+    const mitte = s * 5.5 + 2.6, zz = 8.6;
+    q.setze(mauer, mitte, 0.25, zz, 8.4, 0.5, 0.36);
+    q.setze(schnee, mitte, 0.54, zz, 8.5, 0.1, 0.44);
+    for (const h of [0.78, 1.18]) q.setze(altholz, mitte, h, zz, 8.3, 0.06, 0.05);
+    for (let i = 0; i < 22; i++) for (const k of [-1, 1]) q.setze(bretter, mitte - 4 + i * 0.38, 0.98, zz + k * 0.05, 0.075, 1.05, 0.06, 0, k * 0.5);
+    q.setze(mauer, s * 1.35 + 2.6, 0.75, zz, 0.38, 1.5, 0.42); q.setze(schnee, s * 1.35 + 2.6, 1.56, zz, 0.46, 0.14, 0.5);
   }
-  q.setze(m('#8f98a8'), 3.95, 1.05, 5.64, 0.34, 0.42, 0.12);
+  q.setze(m('#8f98a8'), 3.95, 1.05, 8.84, 0.34, 0.42, 0.12);
   // Nachbarhäuser am Hang
   for (const [x, z, b, dreh] of [[-15.5, -9, 6, 0.25], [16, -8, 7, -0.2]]) {
     const n = new T.Group(), qn = new Quader(n);
@@ -449,44 +496,45 @@ function hausszene() {
     for (const fx of [-b / 4, b / 4]) { qn.setze(warm, fx, 2, 3.52, 0.9, 1.1, 0.06); qn.setze(altholz, fx, 2, 3.56, 0.06, 1.1, 0.04); }
     qn.setze(dunkelglas, 0, 5.4, 3.52, 0.8, 0.9, 0.06);
     qn.fertig();
-    n.position.set(x, 0, z); n.rotation.y = dreh;
+    n.position.set(x, hang(z) - 0.4, z); n.rotation.y = dreh;
     scene.add(n);
   }
   q.fertig();
-  lichterkette(scene, [v(-5.4, 3.3, 0.6), v(-2.7, 3.07, 0.68), v(0, 3.3, 0.66), v(2.7, 3.07, 0.68), v(5.4, 3.3, 0.6)], 34, [0xffd27a, 0xff7a5c, 0x9fd4ff]);
-  [[-8.6, -3.6, 4.6], [-11.4, 1, 3.8], [9, -4.6, 5], [10.6, 0, 3.8], [-11, -14, 7], [11, -15, 7], [-4, -14, 7.5], [5, -15, 8]].forEach(([x, z, h]) => tanne(scene, x, z, h));
-  tanne(scene, 7.2, 2.2, 3.4, true);
+  lichterkette(haus, [v(-5.4, 3.3, 0.6), v(-2.7, 3.07, 0.68), v(0, 3.3, 0.66), v(2.7, 3.07, 0.68), v(5.4, 3.3, 0.6)], 34, [0xffd27a, 0xff7a5c, 0x9fd4ff]);
+  [[-8.6, -3.6, 4.6], [-11.4, 1, 3.8], [9, -4.6, 5], [10.6, 0, 3.8], [-11, -14, 7], [11, -15, 7], [-4, -14, 7.5], [5, -15, 8]].forEach(([x, z, h]) => { const t = new T.Group(); t.position.y = hang(z) - 0.1; scene.add(t); tanne(t, x, z, h); });
+  tanne(scene, 6.9, 3.4, 3.8, true);
   // Schneemann
-  for (const [y, r] of [[0.5, 0.55], [1.25, 0.4], [1.8, 0.27]]) netz(scene, new T.SphereGeometry(r, 18, 12), schnee, 5, y, 3.9);
-  const ruebe = netz(scene, new T.ConeGeometry(0.06, 0.36, 8), leucht(0xff8a3c, 0.4), 4.95, 1.8, 4.25);
+  for (const [y, r] of [[0.5, 0.55], [1.25, 0.4], [1.8, 0.27]]) netz(scene, new T.SphereGeometry(r, 18, 12), schnee, 4.1, y, 5.6);
+  const ruebe = netz(scene, new T.ConeGeometry(0.06, 0.36, 8), leucht(0xff8a3c, 0.4), 4.05, 1.8, 5.95);
   ruebe.rotation.x = Math.PI / 2;
-  netz(scene, new T.CylinderGeometry(0.2, 0.2, 0.32, 14), mat.schwarz, 5, 2.14, 3.9);
-  netz(scene, new T.CylinderGeometry(0.33, 0.33, 0.04, 14), mat.schwarz, 5, 1.99, 3.9);
+  netz(scene, new T.CylinderGeometry(0.2, 0.2, 0.32, 14), mat.schwarz, 4.1, 2.14, 5.6);
+  netz(scene, new T.CylinderGeometry(0.33, 0.33, 0.04, 14), mat.schwarz, 4.1, 1.99, 5.6);
   const huegel = m(0xb9c8ea);
-  for (const [x, z, r] of [[-26, -34, 17], [4, -44, 22], [30, -36, 18]]) netz(scene, new T.SphereGeometry(r, 24, 14), huegel, x, -r * 0.55, z).castShadow = false;
+  for (const [x, z, r] of [[-26, -34, 17], [4, -44, 22], [30, -36, 18]]) netz(scene, new T.SphereGeometry(r, 24, 14), huegel, x, strasse - r * 0.5, z).castShadow = false;
   const rauch = Array.from({ length: 7 }, (_, i) => {
     const r = netz(scene, new T.SphereGeometry(0.3, 12, 9), new T.MeshStandardMaterial({ color: 0xdfe6fb, transparent: true, opacity: 0.4, depthWrite: false }), kx, 9, -3);
     r.castShadow = false; r.phase = i / 7;
     return r;
   });
+  for (const o of [terrasse.tuer, terrasse.santa, ...terrasse.ziele, ...terrasse.kamera]) o.y += U;
   const fall = schneefall(scene);
   const ruhe = { rauch: 1 };
   return {
-    scene, ruhe, massstab: 0.6, tropisch: false, schornstein: v(kx, 8.4, -3), terrasse,
+    scene, ruhe, massstab: 0.6, tropisch: false, schornstein: v(kx, 8.4 + U, -3), terrasse,
     bewege: (dt, t) => {
       fall(dt, t);
       terrasse.bewege(t);
       for (const r of rauch) {
         const p = (t * 0.16 + r.phase) % 1;
-        r.position.set(kx + p * 1.5 + Math.sin(t + r.phase * 9) * 0.15, 8.7 + p * 3.6, -3);
+        r.position.set(kx + p * 1.5 + Math.sin(t + r.phase * 9) * 0.15, U + 8.7 + p * 3.6, -3);
         r.scale.setScalar(0.5 + p * 2);
         r.material.opacity = 0.42 * (1 - p) * ruhe.rauch;
       }
     },
-    park: { ort: v(-3.4, 7.05, -3), blick: 0 },
-    santa: v(1.75, 7.05, -2.95), santaBlick: -0.5,
-    ziele: [0, 1, 2, 3].map(() => v(kx, 8.5, -3)), quelle: null,
-    kamera: { weit: [v(-5, 6, 19), v(0, 4.4, -2)], land: [v(-3.6, 7, 15.5), v(-0.7, 5.5, -2)], nah: [v(4.1, 9.1, 3.9), v(1.45, 7.85, -3)] },
+    park: { ort: v(-3.4, 7.05 + U, -3), blick: 0 },
+    santa: v(1.75, 7.05 + U, -2.95), santaBlick: -0.5,
+    ziele: [0, 1, 2, 3].map(() => v(kx, 8.5 + U, -3)), quelle: null,
+    kamera: { weit: [v(-5, 7.5, 24), v(0, 5.6, -2)], land: [v(-3.8, 7, 20), v(-0.5, 5.7, -1)], nah: [v(4.1, 9.1 + U, 3.9), v(1.45, 7.85 + U, -3)] },
   };
 }
 
