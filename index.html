@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Weihnachtspost</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0a1636">
+<meta name="description" content="Der Schlitten ist unterwegs.">
+<meta property="og:title" content="Weihnachtspost">
+<meta property="og:description" content="Der Schlitten ist unterwegs.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect y='6' width='32' height='21' rx='3' fill='%23fbf1dc'/%3E%3Cpath d='M1 8l15 11L31 8' fill='none' stroke='%23c9a979' stroke-width='2'/%3E%3Ccircle cx='16' cy='18' r='5' fill='%23c4202c'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="vendor/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-modus="laden">
+<div id="himmel" aria-hidden="true"></div>
+<div id="karte" aria-hidden="true"></div>
+<canvas id="buehne" aria-hidden="true"></canvas>
+<div id="wolken" aria-hidden="true"></div>
+
+<main>
+  <section id="anfang" class="tafel" hidden>
+    <h1>Frohe Weihnachten</h1>
+    <p id="untertitel"></p>
+    <button id="los" class="knopf" disabled>Losfliegen</button>
+  </section>
+
+  <div id="ansage" aria-live="polite"><strong id="zeile"></strong><span id="zusatz" aria-live="off"></span></div>
+  <button id="abheben" class="knopf unten" hidden>Abheben</button>
+  <button id="schneller" class="leise" hidden>Schneller</button>
+
+  <section id="post" role="dialog" aria-modal="true" aria-label="Brief" hidden>
+    <button id="umschlag">
+      <span class="huelle"></span>
+      <span class="marke" aria-hidden="true"><svg viewBox="0 0 40 48"><path d="M20 6l3 6 6 1-4 4 1 6-6-3-6 3 1-6-4-4 6-1z" fill="#ffd27a"/><path d="M20 18L8 40h24z" fill="#1f7a4d"/></svg></span>
+      <span class="an" id="adressat"></span>
+      <span class="klappe"></span>
+      <span class="siegel"></span>
+      <span class="hinweis">Brief öffnen</span>
+    </button>
+    <article id="blatt" tabindex="0" aria-label="Brieftext">
+      <h2 id="anrede"></h2>
+      <div id="text"></div>
+      <p class="schluss"><span id="gruss"></span><br><span id="von"></span></p>
+      <!-- Platz für ein Straßenbild je Station -->
+      <div id="strassenbild" hidden></div>
+    </article>
+    <button id="weiter" class="knopf">Weiter fliegen</button>
+  </section>
+
+  <section id="ende" class="tafel" hidden>
+    <h2></h2>
+    <p id="schlusstext"></p>
+    <button id="nochmal" class="knopf">Nochmal ansehen</button>
+  </section>
+
+  <section id="gesperrt" hidden>
+    <h1>Hier fehlt ein Stück vom Link</h1>
+    <p>Öffne die Weihnachtspost bitte noch einmal direkt aus der Nachricht, die du bekommen hast.</p>
+  </section>
+</main>
+
+<button id="ton" class="leise" aria-pressed="true" aria-label="Ton ausschalten" hidden>
+  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="an" d="M16.5 9a4 4 0 010 6M19 6.5a8 8 0 010 11"/><path class="aus" d="M17 9.5l5 5M22 9.5l-5 5"/></svg>
+</button>
+<noscript><p style="color:#fff;padding:2rem">Für die Weihnachtspost muss JavaScript eingeschaltet sein.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
