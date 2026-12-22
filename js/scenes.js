@@ -5,8 +5,11 @@ import { baueGeschenk, baueUmschlag, mat } from './sleigh.js';
 import { klang } from './sound.js';
 
 const v = (x, y, z) => new T.Vector3(x, y, z);
-const m = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: 0.88, ...o });
-const leucht = (color, staerke = 1) => new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: staerke, roughness: 0.6 });
+// Gleiche Farben teilen sich ein Material, damit alles in wenigen Zeichenaufrufen landet
+const vorrat = new Map();
+const einmal = (schluessel, baue) => { if (!vorrat.has(schluessel)) vorrat.set(schluessel, baue()); return vorrat.get(schluessel); };
+const m = (color, o) => (o ? new T.MeshStandardMaterial({ color, roughness: 0.88, ...o }) : einmal('m' + new T.Color(color).getHex(), () => new T.MeshStandardMaterial({ color, roughness: 0.88 })));
+const leucht = (color, staerke = 1) => einmal('l' + color + '/' + staerke, () => new T.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: staerke, roughness: 0.6 }));
 
 const paletten = {
   winter: { oben: '#0a1636', mitte: '#27407c', unten: '#8d9fcd', nebel: '#5b70a8', boden: 0xe9f0ff, himmelslicht: 0x9fb6ff, bodenlicht: 0x54628f, sonne: 0xc6d6ff, staerke: 1.5, umgebung: 1.5 },
@@ -15,13 +18,13 @@ const paletten = {
 
 // Viele Quader je Material in einem einzigen Zeichenaufruf
 class Quader {
-  constructor(ziel) { this.ziel = ziel; this.listen = new Map(); }
+  constructor(ziel, geo) { this.ziel = ziel; this.geo = geo; this.listen = new Map(); }
   setze(material, x, y, z, bx, by, bz, ry = 0, rz = 0) {
     if (!this.listen.has(material)) this.listen.set(material, []);
     this.listen.get(material).push(new T.Matrix4().compose(v(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(0, ry, rz)), v(bx, by, bz)));
   }
   fertig() {
-    const geo = new T.BoxGeometry(1, 1, 1);
+    const geo = this.geo ?? new T.BoxGeometry(1, 1, 1);
     for (const [material, liste] of this.listen) {
       const n = new T.InstancedMesh(geo, material, liste.length);
       liste.forEach((mm, i) => n.setMatrixAt(i, mm));
@@ -60,9 +63,10 @@ export function punktwolke(anzahl, groesse, farbe, addieren = false) {
 function lichterkette(ziel, punkte, anzahl, farben = [0xffd27a]) {
   const k = new T.CatmullRomCurve3(punkte);
   netz(ziel, new T.TubeGeometry(k, anzahl, 0.012, 4), m(0x2a2a30), 0, 0, 0);
-  const geo = new T.SphereGeometry(0.065, 8, 6);
+  const birnen = new Quader(ziel, new T.SphereGeometry(0.065, 8, 6));
   const arten = farben.map(f => leucht(f, 2.2));
-  k.getSpacedPoints(anzahl).forEach((p, i) => { const b = netz(ziel, geo, arten[i % arten.length], p.x, p.y - 0.07, p.z); b.castShadow = false; });
+  k.getSpacedPoints(anzahl).forEach((p, i) => birnen.setze(arten[i % arten.length], p.x, p.y - 0.07, p.z, 1, 1, 1));
+  birnen.fertig();
 }
 
 function grundszene(palette) {
@@ -120,11 +124,12 @@ function tanne(ziel, x, z, h = 3, geschmueckt = false) {
     netz(g, new T.ConeGeometry(r * 0.72, h * 0.2, 11), schnee, 0, y + h * 0.066, 0);
   }
   if (geschmueckt) {
-    const farben = [leucht(0xffd27a, 2), leucht(0xff6a55, 1.6), leucht(0x8fd0ff, 1.6)], geo = new T.SphereGeometry(0.06, 8, 6);
+    const farben = [leucht(0xffd27a, 2), leucht(0xff6a55, 1.6), leucht(0x8fd0ff, 1.6)], kugeln = new Quader(g, new T.SphereGeometry(0.06, 8, 6));
     for (let i = 0; i < 46; i++) {
       const q = i / 46, w = i * 1.05, r = h * 0.31 * (1 - q) + 0.05;
-      netz(g, geo, farben[i % 3], Math.cos(w) * r, h * (0.23 + q * 0.72), Math.sin(w) * r).castShadow = false;
+      kugeln.setze(farben[i % 3], Math.cos(w) * r, h * (0.23 + q * 0.72), Math.sin(w) * r, 1, 1, 1);
     }
+    kugeln.fertig();
     const stern = netz(g, new T.OctahedronGeometry(0.17), leucht(0xffe08a, 2.4), 0, h * 1.08, 0);
     stern.scale.set(1, 1.35, 0.6);
   }
@@ -159,39 +164,10 @@ function tuer(ziel, q, x, y, z, farbe) {
   ziel.add(l);
 }
 
-function altbau(ziel, q, { x, breite, farbe, stockwerke = 4, achsen = 5, mitTuer, tuerfarbe }) {
-  const wand = m(farbe), stuck = m(new T.Color(farbe).lerp(new T.Color('#ffffff'), 0.5)), h = stockwerke * 2.9 + 0.7, z = -4;
-  q.setze(wand, x, h / 2, z - 2, breite, h, 4);
-  q.setze(m(new T.Color(farbe).multiplyScalar(0.72)), x, 0.35, z + 0.05, breite + 0.05, 0.7, 0.14);
-  q.setze(stuck, x, 3.35, z + 0.08, breite, 0.17, 0.26);
-  q.setze(stuck, x, h - 0.12, z + 0.2, breite + 0.3, 0.34, 0.6);
-  q.setze(schnee, x, h + 0.16, z - 1.7, breite + 0.3, 0.28, 4.5);
-  const weite = breite / achsen;
-  for (let s = 0; s < stockwerke; s++) for (let i = 0; i < achsen; i++) {
-    const fx = x - breite / 2 + weite * (i + 0.5), fy = 1.95 + s * 2.9;
-    if (mitTuer && s === 0 && i === (achsen - 1) / 2) continue;
-    const an = (i * 5 + s * 3 + achsen) % 7 < 4;
-    q.setze(stuck, fx, fy, z + 0.03, 1.22, 1.86, 0.12);
-    q.setze(an ? warm : dunkelglas, fx, fy, z + 0.08, 0.96, 1.6, 0.08);
-    q.setze(stuck, fx, fy, z + 0.13, 0.06, 1.6, 0.05);
-    q.setze(stuck, fx, fy + 0.3, z + 0.13, 0.96, 0.06, 0.05);
-    q.setze(stuck, fx, fy + 1.04, z + 0.12, 1.42, 0.15, 0.3);
-    q.setze(schnee, fx, fy + 1.15, z + 0.14, 1.42, 0.09, 0.32);
-    q.setze(stuck, fx, fy - 0.98, z + 0.14, 1.3, 0.1, 0.3);
-    q.setze(schnee, fx, fy - 0.88, z + 0.16, 1.26, 0.11, 0.28);
-  }
-  if (mitTuer) {
-    tuer(ziel, q, x, 0.36, z + 0.1, tuerfarbe);
-    q.setze(stein, x, 0.09, z + 0.95, 2.5, 0.18, 1.7);
-    q.setze(stein, x, 0.27, z + 0.72, 2.1, 0.18, 1.2);
-    for (const s of [-1, 1]) tanne(ziel, x + s * 1.65, z + 0.75, 1.5, true);
-  }
-}
-
 function fernsicht(q, ziel) {
   const dunst = m(0x46598f, { fog: true });
   for (let i = 0; i < 16; i++) q.setze(dunst, -38 + i * 5, 5 + ((i * 7) % 5), -24 - (i % 3) * 3, 4.6, 10 + ((i * 7) % 5) * 2, 4);
-  const tx = -25, tz = -34;
+  const tx = -29, tz = -34;
   netz(ziel, new T.CylinderGeometry(0.3, 0.8, 20, 12), dunst, tx, 10, tz);
   netz(ziel, new T.SphereGeometry(1.7, 18, 12), dunst, tx, 20, tz);
   netz(ziel, new T.CylinderGeometry(0.08, 0.2, 8, 8), dunst, tx, 25, tz);
@@ -205,32 +181,218 @@ function boden(scene, farbe) {
 }
 
 const bauplan = {
-  abflug: () => strasse({ farbe: '#c9a074', tuerfarbe: '#7c2630', links: '#9db2a4', rechts: '#b98a83', turm: true }),
-  haustuer: () => strasse({ farbe: '#d9b56e', tuerfarbe: '#1d5c50', links: '#b57f6c', rechts: '#93a7bd', turm: false }),
+  abflug: plattenbau,
+  haustuer: loggienstrasse,
   schornstein: hausszene,
   tropen: hotelszene,
 };
 
-function strasse({ farbe, tuerfarbe, links, rechts, turm }) {
-  const scene = grundszene('winter'), q = new Quader(scene);
+// Kahler Straßenbaum aus dünnen Ästen, mit Schnee auf den dicken
+function kahlbaum(q, x, z, h, saat = 1) {
+  let n = saat * 7919;
+  const zufall = () => (n = (n * 16807) % 2147483647) / 2147483647, rinde = m(0x54463f);
+  const ast = (ax, ay, az, laenge, dick, rz, ry, tiefe) => {
+    const dx = -Math.sin(rz) * Math.cos(ry), dy = Math.cos(rz), dz = Math.sin(rz) * Math.sin(ry);
+    q.setze(rinde, ax + dx * laenge / 2, ay + dy * laenge / 2, az + dz * laenge / 2, dick, laenge, dick, ry, rz);
+    if (tiefe < 3 && tiefe > 0) q.setze(schnee, ax + dx * laenge / 2, ay + dy * laenge / 2 + dick * 0.6, az + dz * laenge / 2, dick * 0.8, laenge * 0.8, dick * 0.8, ry, rz);
+    if (tiefe >= 3) return;
+    for (let i = 0; i < (tiefe ? 3 : 5); i++) { const wo = 0.62 + zufall() * 0.38; ast(ax + dx * laenge * wo, ay + dy * laenge * wo, az + dz * laenge * wo, laenge * (0.5 + zufall() * 0.2), dick * 0.52, rz * 0.5 + 0.35 + zufall() * 0.5, ry + i * 6.28 / (tiefe ? 3 : 5) + zufall(), tiefe + 1); }
+  };
+  ast(x, 0, z, h * 0.46, h * 0.034, 0.02, 0, 0);
+}
+
+function fahrrad(ziel, x, z, farbe, dreh = 0) {
+  const g = new T.Group(), rahmen = m(farbe, { roughness: 0.4 }), reifen = m(0x1d1f26);
+  for (const s of [-0.52, 0.52]) netz(g, new T.TorusGeometry(0.33, 0.028, 6, 24), reifen, s, 0.35, 0);
+  const stab = (ax, ay, bx, by) => { const l = Math.hypot(bx - ax, by - ay), n = netz(g, new T.CylinderGeometry(0.022, 0.022, l, 6), rahmen, (ax + bx) / 2, (ay + by) / 2, 0); n.rotation.z = Math.atan2(by - ay, bx - ax) - Math.PI / 2; };
+  stab(-0.52, 0.35, -0.12, 0.35); stab(-0.12, 0.35, -0.24, 0.86); stab(-0.12, 0.35, 0.36, 0.8); stab(-0.2, 0.75, 0.36, 0.8); stab(0.36, 0.95, 0.52, 0.35); stab(-0.52, 0.35, -0.2, 0.75);
+  netz(g, new T.BoxGeometry(0.26, 0.05, 0.12), schnee, -0.24, 0.9, 0);
+  netz(g, new T.BoxGeometry(0.04, 0.04, 0.5), reifen, 0.36, 0.98, 0);
+  g.position.set(x, 0, z); g.rotation.y = dreh;
+  ziel.add(g);
+}
+
+function auto(ziel, x, z, farbe, dreh = 0) {
+  const g = new T.Group(), lack = m(farbe, { roughness: 0.35, metalness: 0.2 }), glas = m(0x27324f, { roughness: 0.15 }), reifen = m(0x1d1f26);
+  const form = (punkte, tiefe, material, dz) => { const k = new T.Shape(punkte.map(([a, b]) => new T.Vector2(a, b))), e = new T.ExtrudeGeometry(k, { depth: tiefe, bevelEnabled: true, bevelSize: 0.06, bevelThickness: 0.06, bevelSegments: 2 }); netz(g, e, material, 0, 0, dz); };
+  form([[-1.75, 0.32], [1.75, 0.32], [1.8, 0.7], [1.05, 0.9], [-1.7, 0.92]], 1.4, lack, -0.7);
+  form([[-1.45, 0.92], [0.95, 0.9], [0.4, 1.38], [-1.15, 1.4]], 1.2, glas, -0.6);
+  form([[-1.2, 1.4], [0.42, 1.38], [0.36, 1.54], [-1.1, 1.56]], 1.2, schnee, -0.6);
+  form([[1.05, 0.93], [1.72, 0.78], [1.7, 0.86], [1.06, 1.02]], 1.2, schnee, -0.6);
+  for (const a of [-1.1, 1.1]) for (const b of [-0.72, 0.72]) netz(g, new T.CylinderGeometry(0.32, 0.32, 0.2, 18), reifen, a, 0.32, b).rotation.x = Math.PI / 2;
+  g.position.set(x, 0, z); g.rotation.y = dreh;
+  ziel.add(g);
+}
+
+function klinker(rx, ry) {
+  const t = leinwand(256, 256, x => {
+    x.fillStyle = '#6d5a50'; x.fillRect(0, 0, 256, 256);
+    for (let r = 0; r < 12; r++) for (let i = -1; i < 5; i++) { x.fillStyle = ['#8f4a37', '#7d3d2f', '#9c5842', '#84473a'][(i * 3 + r * 5 + 8) % 4]; x.fillRect(i * 58 + (r % 2) * 29 + 2, r * 21.33 + 2, 53, 17); }
+  });
+  t.wrapS = t.wrapT = T.RepeatWrapping;
+  t.repeat.set(rx, ry);
+  return m(0xffffff, { map: t });
+}
+const nummernschild = nr => leuchtbild(leinwand(96, 96, x => { x.fillStyle = '#f7f4ea'; x.fillRect(0, 0, 96, 96); x.fillStyle = '#22242c'; x.font = '700 48px Text, sans-serif'; x.textAlign = 'center'; x.fillText(nr, 48, 65, 84); }));
+
+// Rötlich verputztes Haus mit weißen Fensterrahmen, zwei Loggien je Etage und Klinkersockel
+function loggienhaus(ziel, q, { x, tiefer = 0, nummer, tuerlicht }) {
+  const z = -4, breite = 10.4, st = 2.75, h = 5 * st + 0.9 - tiefer, putz = m('#d39a76'), weiss = m('#f3efe6'), gruen = m('#5f776b'), eisen = m('#6a4a40'), innen = m('#3d4c47'), rolladen = m('#cfcac0');
+  q.setze(putz, x, h / 2, z - 2, breite, h, 4);
+  netz(ziel, new T.BoxGeometry(breite + 0.06, 0.75, 0.12), klinker(6, 1.1), x, 0.375, z + 0.04);
+  for (const k of [-3.9, -2.1, 2.1, 3.9]) q.setze(dunkelglas, x + k, 0.42, z + 0.1, 0.9, 0.34, 0.06);
+  const fenster = (fx, fy, b, hh, art) => {
+    q.setze(weiss, x + fx, fy, z + 0.04, b + 0.32, hh + 0.32, 0.14);
+    q.setze(art === 'zu' ? rolladen : art ? warm : dunkelglas, x + fx, fy, z + 0.1, b, hh, 0.08);
+    if (art === 'zu') { for (let i = 1; i < 8; i++) q.setze(putz, x + fx, fy - hh / 2 + i * hh / 8, z + 0.145, b, 0.012, 0.01); }
+    else { for (const k of b > 1.2 ? [-b / 6, b / 6] : [0]) q.setze(weiss, x + fx + k, fy, z + 0.15, 0.06, hh, 0.04); q.setze(weiss, x + fx, fy + hh * 0.2, z + 0.15, b, 0.05, 0.04); }
+    q.setze(schnee, x + fx, fy - hh / 2 - 0.12, z + 0.18, b + 0.3, 0.09, 0.26);
+  };
+  const y0 = 0.75 - tiefer;
+  fenster(-4.1, 1.95, 1.3, 1.35, true); fenster(-2.35, 1.95, 0.72, 1.35, false); fenster(2.35, 1.95, 0.72, 1.35, 'zu'); fenster(4.1, 1.95, 1.3, 1.35, 'zu');
+  for (let s = 1; s < 5; s++) {
+    const fy = y0 + s * st + 1.25;
+    fenster(-4.1, fy, 1.15, 1.4, (s + x) % 3 > 0.5); fenster(4.1, fy, 1.15, 1.4, s % 2 === 0);
+    for (const k of [-1, 1]) {
+      const lx = k * 1.42, an = (s * 2 + k + 3) % 4 < 2;
+      q.setze(weiss, x + lx, fy + 0.02, z + 0.05, 2.62, 1.92, 0.16);
+      q.setze(gruen, x + lx, fy + 0.02, z + 0.1, 2.36, 1.66, 0.1);
+      q.setze(innen, x + lx, fy + 0.72, z + 0.155, 2.36, 0.26, 0.01);
+      q.setze(weiss, x + lx - 0.35, fy + 0.02, z + 0.15, 1.1, 1.3, 0.02); q.setze(an ? warm : dunkelglas, x + lx - 0.35, fy + 0.02, z + 0.165, 0.94, 1.14, 0.02);
+      q.setze(weiss, x + lx + 0.62, fy - 0.12, z + 0.15, 0.62, 1.55, 0.02); q.setze(an ? warm : dunkelglas, x + lx + 0.62, fy - 0.02, z + 0.165, 0.46, 1.2, 0.02);
+      q.setze(putz, x + lx, fy - 0.68, z + 0.2, 2.4, 0.34, 0.12);
+      q.setze(eisen, x + lx, fy - 0.32, z + 0.28, 2.4, 0.045, 0.045);
+      for (let i = 0; i < 9; i++) q.setze(eisen, x + lx - 1.12 + i * 0.28, fy - 0.42, z + 0.28, 0.022, 0.22, 0.022);
+      q.setze(schnee, x + lx, fy - 0.29, z + 0.28, 2.4, 0.05, 0.08);
+      if ((s + k) % 3 === 0) for (let i = 0; i < 6; i++) q.setze(i % 2 ? nadel : m('#b5473c'), x + lx - 0.9 + i * 0.34, fy - 0.24, z + 0.36, 0.22, 0.16, 0.16, i);
+      if (an) for (let i = 0; i < 9; i++) q.setze([warm, leucht(0xff6a55, 1.6)][i % 2], x + lx - 1.08 + i * 0.27, fy - 0.35 - (i % 2) * 0.05, z + 0.32, 0.055, 0.055, 0.055);
+    }
+  }
+  const schuessel = netz(ziel, new T.SphereGeometry(0.32, 16, 8, 0, 6.3, 0, 0.9), m(0xf1f2f5, { side: T.DoubleSide }), x - 0.75, y0 + 3 * st + 1.05, z + 0.42);
+  schuessel.rotation.set(1.2, 0, 0.5);
+  // Dachkante und spitze Gauben
+  q.setze(m('#4a4a52'), x, h + 0.1, z - 1.6, breite + 0.5, 0.3, 5.4);
+  q.setze(schnee, x, h + 0.34, z - 1.6, breite + 0.5, 0.2, 5.4);
+  for (const k of [-3.2, 1.2]) {
+    const d = netz(ziel, new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-0.95, 0), new T.Vector2(0.95, 0), new T.Vector2(0, 1.6)]), { depth: 1.4, bevelEnabled: false }), weiss, x + k, h + 0.35, z - 1.2);
+    d.castShadow = false;
+    q.setze(warm, x + k, h + 0.78, z + 0.22, 0.55, 0.5, 0.05);
+    for (const s of [-1, 1]) q.setze(m('#c4623c'), x + k + s * 0.52, h + 1.2, z - 0.45, 0.16, 1.98, 1.65, 0, s * 0.536);
+  }
+  // Tür in der Klinkernische
+  q.setze(weiss, x, 1.72, z + 0.08, 2.3, 2.95, 0.2);
+  netz(ziel, new T.BoxGeometry(2, 2.8, 0.08), klinker(2, 3), x, 1.65, z + 0.17);
+  const rot = m('#7e2a24', { roughness: 0.5 });
+  q.setze(rot, x, 1.62, z + 0.23, 1.24, 2.74, 0.08);
+  for (let i = -1; i < 2; i++) q.setze(tuerlicht ? warm : dunkelglas, x + i * 0.36, 2.55, z + 0.275, 0.31, 0.62, 0.03);
+  q.setze(m('#642019'), x, 2.16, z + 0.28, 1.24, 0.07, 0.04);
+  q.setze(mat.gold, x - 0.48, 1.2, z + 0.3, 0.05, 0.24, 0.06);
+  q.setze(stein, x, 0.12, z + 0.75, 2.5, 0.24, 1.2);
+  q.setze(schnee, x, 3.28, z + 0.2, 2.4, 0.12, 0.3);
+  if (nummer) { const n = netz(ziel, new T.PlaneGeometry(0.34, 0.34), nummernschild(nummer), x, 2.62, z + 0.3); n.castShadow = false; }
+}
+
+function loggienstrasse({ nummer = '' }) {
+  const scene = grundszene('winter'), q = new Quader(scene), z = -4;
   boden(scene, paletten.winter.boden);
-  altbau(scene, q, { x: 0, breite: 11, farbe, mitTuer: true, tuerfarbe });
-  altbau(scene, q, { x: -10.6, breite: 10, farbe: links, achsen: 4, stockwerke: turm ? 2 : 4 });
-  altbau(scene, q, { x: 10.6, breite: 10, farbe: rechts, achsen: 4, stockwerke: turm ? 4 : 3 });
-  if (turm) fernsicht(q, scene);
+  loggienhaus(scene, q, { x: 0, nummer, tuerlicht: true });
+  loggienhaus(scene, q, { x: 10.5, tiefer: 1.3, tuerlicht: false });
+  kranz(scene, 0, 1.62, z + 0.36, 0.3);
+  const tl = new T.PointLight(0xffbf66, 15, 9, 1.7);
+  tl.position.set(0, 3, z + 1.6); scene.add(tl);
+  for (const s of [-1, 1]) tanne(scene, s * 1.75, z + 0.85, 1.5, true);
+
+  // Linkes Nachbarhaus: cremefarben, runde Balkone, unten Gaststätte mit orangefarbener Markise
+  const creme = m('#f2dfa8'), hell = m('#f1ead2'), bx = -10.3;
+  q.setze(creme, bx, 7.4, z - 2, 10.1, 14.8, 4);
+  q.setze(m('#8a4a38'), bx, 15, z - 1.8, 10.4, 0.5, 5); q.setze(schnee, bx, 15.35, z - 1.8, 10.4, 0.22, 5);
+  for (let s = 1; s < 5; s++) {
+    const y = 1.95 + s * 2.85;
+    [-4.2, -0.9, 0.6, 2.2].forEach((k, i) => { q.setze(hell, bx + k, y, z + 0.03, 1, 1.7, 0.1); q.setze((i + s) % 3 ? warm : dunkelglas, bx + k, y, z + 0.08, 0.78, 1.46, 0.08); q.setze(hell, bx + k, y, z + 0.13, 0.05, 1.46, 0.03); q.setze(schnee, bx + k, y - 0.88, z + 0.15, 1.05, 0.09, 0.24); });
+    const rund = netz(scene, new T.CylinderGeometry(1.15, 1.15, 0.85, 22, 1, false, -Math.PI / 2, Math.PI), creme, bx - 2.5, y - 0.75, z);
+    rund.scale.z = 0.85;
+    const deckel = netz(scene, new T.CylinderGeometry(1.18, 1.18, 0.1, 22, 1, false, -Math.PI / 2, Math.PI), schnee, bx - 2.5, y - 0.28, z); deckel.scale.z = 0.85;
+    q.setze((s % 2) ? warm : dunkelglas, bx - 2.5, y, z + 0.06, 1.1, 1.7, 0.08);
+    q.setze(hell, bx + 3.9, y, z + 0.04, 1.7, 1.9, 0.12); q.setze(m('#8d8a74'), bx + 3.9, y, z + 0.09, 1.5, 1.7, 0.08); q.setze(s % 2 ? dunkelglas : warm, bx + 3.9, y + 0.1, z + 0.12, 0.9, 1.2, 0.05); q.setze(creme, bx + 3.9, y - 0.62, z + 0.15, 1.6, 0.5, 0.1); q.setze(schnee, bx + 3.9, y - 0.34, z + 0.17, 1.6, 0.07, 0.16);
+  }
+  q.setze(m('#6b3a2a'), bx + 1.9, 1.35, z + 0.05, 5.6, 2.5, 0.12);
+  for (const k of [0, 1.8, 3.6]) q.setze(warm, bx + k, 1.4, z + 0.12, 1.5, 2, 0.06);
+  const markise = netz(scene, new T.BoxGeometry(5.7, 0.1, 1.3), m('#e08a2c'), bx + 1.9, 2.75, z + 0.65); markise.rotation.x = 0.32;
+  const belag = netz(scene, new T.BoxGeometry(5.7, 0.09, 0.9), schnee, bx + 1.9, 2.9, z + 0.5); belag.rotation.x = 0.32;
+  netz(scene, new T.PlaneGeometry(5.2, 0.62), leuchtbild(leinwand(1024, 122, x => { x.fillStyle = '#b53325'; x.font = '700 112px Text, sans-serif'; x.textAlign = 'center'; x.letterSpacing = '22px'; x.fillText('GASTSTÄTTE', 520, 100, 1000); })), bx + 1.9, 3.5, z + 0.1).castShadow = false;
+  const rotholz = m('#b32d2a');
+  for (let i = 0; i < 3; i++) { const tx = bx + 0.2 + i * 1.7; netz(scene, new T.CylinderGeometry(0.34, 0.34, 0.05, 16), rotholz, tx, 0.75, z + 1.55); q.setze(rotholz, tx, 0.37, z + 1.55, 0.07, 0.74, 0.07); netz(scene, new T.CylinderGeometry(0.32, 0.32, 0.07, 16), schnee, tx, 0.81, z + 1.55); for (const s of [-1, 1]) { q.setze(rotholz, tx + s * 0.55, 0.44, z + 1.55, 0.36, 0.05, 0.36); q.setze(rotholz, tx + s * 0.72, 0.7, z + 1.55, 0.05, 0.5, 0.36); q.setze(rotholz, tx + s * 0.55, 0.22, z + 1.55, 0.3, 0.44, 0.05); } }
+  // Ganz links das rote Haus
+  q.setze(m('#b8503c'), -20.5, 7, z - 2, 10, 14, 4); q.setze(schnee, -20.5, 14.1, z - 2, 10.2, 0.3, 4.3);
+  for (let s = 0; s < 5; s++) for (let i = 0; i < 4; i++) q.setze((i + s) % 3 ? warm : dunkelglas, -24 + i * 2.3, 1.9 + s * 2.75, z + 0.04, 1, 1.5, 0.1);
+
   q.setze(m(0xbccbea), 0, 0.03, -1.1, 60, 0.12, 3.4);
+  kahlbaum(q, -4.3, 0.1, 6.2, 3); kahlbaum(q, 7.4, 0.1, 6.6, 5); kahlbaum(q, -14.5, 0.1, 6.4, 8);
+  // Verteilerkasten am Gehweg
+  q.setze(m('#d6d8d6'), 4.4, 0.62, -0.5, 0.85, 1.2, 0.4); q.setze(schnee, 4.4, 1.27, -0.5, 0.92, 0.12, 0.46);
   q.fertig();
-  laterne(scene, -4.4, -0.2);
-  laterne(scene, 5.2, -0.2);
-  const fall = schneefall(scene);
-  const an = turm;
+  fahrrad(scene, -5.9, -2.5, 0x2f7fb8, 0.1); fahrrad(scene, -5.7, -2.1, 0x44474f, 0.15);
+  auto(scene, 9.6, 2.1, 0xe9ebf0, 0.02);
+  laterne(scene, -2.9, -0.35);
+  laterne(scene, 6.1, -0.2);
   return {
-    scene, bewege: fall, massstab: 0.82, tropisch: false,
-    park: { ort: v(an ? -1.6 : -6.7, 0, an ? 2.5 : 1.6), blick: an ? 0.2 : 0.06 },
-    santa: an ? v(-0.3, 0, 0.75) : v(1.25, 0, -1.2), santaBlick: an ? -1.2 : -1.15,
-    ziele: [v(-0.62, 0.36, -3.0), v(0.1, 0.36, -2.75), v(0.72, 0.36, -3.05), v(-0.2, 0.86, -2.95)],
-    quelle: v(0, 1.2, -3.2),
-    kamera: { weit: [v(-3, 4.6, 17), v(an ? 0 : -4.2, 4, -2)], land: an ? undefined : [v(-4.2, 3.4, 13.6), v(-3.7, 2.7, -1)], nah: an ? [v(1.6, 2.9, 9.8), v(-0.5, 1.7, -0.6)] : [v(2.4, 2.3, 5.4), v(0.1, 1.5, -3)] },
+    scene, bewege: schneefall(scene), massstab: 0.82, tropisch: false,
+    park: { ort: v(-6.7, 0, 1.6), blick: 0.06 }, santa: v(1.25, 0, -1.2), santaBlick: -1.15,
+    ziele: [v(-0.62, 0.24, -3.05), v(0.1, 0.24, -2.8), v(0.72, 0.24, -3.1), v(-0.2, 0.74, -3)], quelle: null,
+    kamera: { weit: [v(-3, 4.6, 17), v(-4.2, 4, -2)], land: [v(-4.2, 3.4, 13.6), v(-3.7, 2.9, -1)], nah: [v(2.4, 2.3, 5.8), v(0.1, 1.65, -3)] },
+  };
+}
+
+// Langer heller Plattenbau mit roten und blauen Streifen, hinten der Fernsehturm
+function plattenbau({ nummer = '' }) {
+  const scene = grundszene('winter'), q = new Quader(scene), z = -4, li = -7.4, re = 26, b = re - li, st = 2.75, etagen = 6, h = etagen * st + 0.7;
+  boden(scene, paletten.winter.boden);
+  fernsicht(q, scene);
+  const beton = m('#c4c0b8'), sockel = m('#e9e8e2'), fuge = m('#8f8c8a'), rahmen = m('#f4f4f1'), rot = m('#b9382f'), blau = m('#2d4f9e');
+  q.setze(beton, li + b / 2, h / 2, z - 2.5, b, h, 5);
+  q.setze(sockel, li + b / 2, 1.6, z + 0.03, b + 0.04, 3.2, 0.1);
+  q.setze(m('#77747a'), li + b / 2, h + 0.05, z - 2.3, b + 0.3, 0.26, 5.2); q.setze(schnee, li + b / 2, h + 0.28, z - 2.3, b + 0.3, 0.24, 5.2);
+  for (let s = 1; s < etagen; s++) q.setze(fuge, li + b / 2, 0.45 + s * st, z + 0.02, b, 0.035, 0.05);
+  // Wechsel aus breiten und schmalen Fenstern
+  const achsen = [[-6, 1.35], [-4.15, 0.72], [-2.5, 0.72], [2.5, 0.72], [4.15, 0.72], [6, 1.35], [8.6, 1.35], [10.5, 0.72], [12.1, 0.72], [14, 1.35], [16.6, 1.35], [18.5, 0.72], [20.1, 0.72], [22, 1.35]];
+  for (let s = 0; s < etagen; s++) for (const [i, [x, w]] of achsen.entries()) {
+    const y = 1.95 + s * st, an = (i * 5 + s * 3) % 7 < 4;
+    q.setze(rahmen, x, y, z + 0.06, w + 0.14, 1.5, 0.12); q.setze(an ? warm : dunkelglas, x, y, z + 0.1, w, 1.36, 0.1);
+    if (w > 1) q.setze(rahmen, x + 0.14, y, z + 0.16, 0.06, 1.36, 0.03);
+    q.setze(schnee, x, y - 0.8, z + 0.16, w + 0.2, 0.08, 0.22);
+    if (an && (i + s) % 4 === 0) for (let k = 0; k < 5; k++) q.setze(leucht([0xff6a55, 0xffd27a, 0x8fd0ff][k % 3], 1.8), x - w / 2 + 0.1 + k * (w - 0.2) / 4, y + 0.5 - Math.sin(k * 0.8) * 0.12, z + 0.18, 0.06, 0.06, 0.04);
+  }
+  // Treppenhaus über dem Eingang
+  for (let s = 1; s < etagen; s++) { q.setze(rahmen, 0, 0.7 + s * st + 0.4, z + 0.06, 1.5, 1.5, 0.12); q.setze(warm, 0, 0.7 + s * st + 0.4, z + 0.1, 1.34, 1.34, 0.1); q.setze(rahmen, 0, 0.7 + s * st + 0.4, z + 0.16, 0.06, 1.34, 0.03); }
+  for (const x of [-3.32, 3.32, 11.3, 19.3]) q.setze(rot, x, 3.2 + 1.75 * st, z + 0.08, 0.17, 3.5 * st, 0.16);
+  for (const x of [-5.1, 5.1]) q.setze(rot, x, 3.2 + 1.2 * st, z + 0.08, 0.14, 2.4 * st, 0.14);
+  q.setze(blau, li + 0.16, h / 2, z + 0.08, 0.32, h, 0.2); q.setze(blau, 7.3, h / 2, z + 0.08, 0.26, h, 0.18);
+  // Eingang mit Betonvordach
+  q.setze(m('#54585f'), 0, 1.5, z + 0.1, 2.3, 2.9, 0.14);
+  q.setze(rot, -0.32, 1.3, z + 0.18, 1.2, 2.3, 0.08); q.setze(warm, -0.32, 1.75, z + 0.23, 0.86, 1.1, 0.04);
+  q.setze(warm, 0.72, 1.3, z + 0.18, 0.62, 2.3, 0.06); q.setze(warm, 0, 2.66, z + 0.18, 2.05, 0.34, 0.06);
+  q.setze(mat.gold, 0.16, 1.15, z + 0.25, 0.05, 0.34, 0.06);
+  q.setze(m('#c9c7c1'), 0, 3.08, z + 0.75, 2.9, 0.18, 1.5); q.setze(schnee, 0, 3.25, z + 0.75, 2.9, 0.18, 1.5);
+  q.setze(stein, 0, 0.1, z + 0.9, 2.6, 0.2, 1.7);
+  if (nummer) { const n = netz(scene, new T.PlaneGeometry(0.42, 0.42), nummernschild(nummer), 1.5, 2.2, z + 0.12); n.castShadow = false; }
+  kranz(scene, -0.32, 1.72, z + 0.32, 0.28);
+  const l = new T.PointLight(0xffbf66, 15, 9, 1.7); l.position.set(0, 2.7, z + 1.7); scene.add(l);
+  for (const s of [-1, 1]) tanne(scene, s * 1.85, z + 0.85, 1.5, true);
+  q.setze(m(0xbccbea), 0, 0.03, -1.1, 60, 0.12, 3.4);
+  kahlbaum(q, -5.6, -0.2, 7, 4); kahlbaum(q, 6.4, -0.2, 7.4, 6); kahlbaum(q, 13.5, -0.2, 7, 9); kahlbaum(q, -11.5, -0.4, 6.4, 2);
+  q.fertig();
+  // Fahrradbügel mit Rädern, ein eingeschneites Auto
+  const stahl = m(0xb9c0ca, { metalness: 0.7, roughness: 0.3 });
+  for (const x of [3.1, 3.9, 4.7]) { const bg = netz(scene, new T.TorusGeometry(0.36, 0.03, 8, 18, Math.PI), stahl, x, 0.42, -2.3); bg.rotation.y = 1.3; }
+  fahrrad(scene, 3.35, -2.25, 0xb23a48, 1.25); fahrrad(scene, 4.2, -2.3, 0x2f7f8a, 1.4); fahrrad(scene, 5, -2.25, 0x3a3d46, 1.2);
+  auto(scene, 10.4, 0.9, 0x5f93b8, 0.02);
+  laterne(scene, -4.4, -0.2);
+  laterne(scene, 7.6, -0.2);
+  return {
+    scene, bewege: schneefall(scene), massstab: 0.82, tropisch: false,
+    park: { ort: v(-1.6, 0, 2.5), blick: 0.2 }, santa: v(-0.3, 0, 0.75), santaBlick: -1.2,
+    ziele: [], quelle: v(0, 1.2, -3.2),
+    kamera: { weit: [v(-3, 4.6, 17), v(0, 4, -2)], nah: [v(1.6, 2.9, 9.8), v(-0.5, 1.7, -0.6)] },
   };
 }
 
@@ -714,7 +876,7 @@ function hotelszene({ schild = '' }) {
 
   // Turm
   stein3(6.7, 1.9, -5, 3.1, 3.8, 4);
-  q.setze(grau, 6.7, 7.2, -5, 2.9, 6.8, 3.8);
+  q.setze(m('#a5a6af'), 6.7, 7.2, -5, 2.9, 6.8, 3.8);
   q.setze(dunkelgrau, 6.7, 3.85, -2.98, 3.2, 0.16, 0.2);
   q.setze(dunkelgrau, 6.7, 9.75, -3.06, 3.1, 0.16, 0.2);
   walmdach(6.7, 10.75, -5, 4.7, 5.4, 1.7);
@@ -746,12 +908,27 @@ function hotelszene({ schild = '' }) {
   });
   q.fertig();
 
+  // Pförtnerhaus unter dem Grün, Eisentor rechts, Strommast an der Straße
+  const px = -1.15, pz = -0.15;
+  const pf = new Quader(scene), torfarbe = m('#2b2b30');
+  pf.setze(m('#9a9aa2'), px, 1.15, pz, 1.7, 2.3, 1.5); pf.setze(dunkelgrau, px, 0.95, pz, 1.8, 0.1, 1.6); pf.setze(dunkelgrau, px, 2.35, pz, 2, 0.14, 1.8);
+  pf.setze(rahmen, px, 1.6, pz + 0.76, 1.02, 0.96, 0.06); pf.setze(warm, px, 1.6, pz + 0.79, 0.88, 0.82, 0.05); pf.setze(rahmen, px, 1.6, pz + 0.82, 0.05, 0.82, 0.03);
+  for (const x of [7, 10.6]) { pf.setze(putz, x, 0.95, 0.9, 0.42, 1.9, 0.42); pf.setze(dunkelgrau, x, 1.95, 0.9, 0.54, 0.12, 0.54); }
+  for (let i = 0; i < 15; i++) pf.setze(torfarbe, 7.35 + i * 0.21, 0.85, 0.9, 0.035, 1.5, 0.035);
+  for (const y of [0.2, 1.5]) pf.setze(torfarbe, 8.8, y, 0.9, 3.1, 0.06, 0.05);
+  pf.fertig();
+  netz(scene, new T.CylinderGeometry(0.1, 0.14, 8.6, 10), m('#a39d92'), -6.4, 4.3, -0.4);
+  netz(scene, new T.BoxGeometry(0.1, 0.1, 1.3), m('#8a8378'), -6.4, 8.2, -0.4);
+  for (const k of [-0.5, 0.5]) netz(scene, new T.TubeGeometry(new T.CatmullRomCurve3([v(-30, 8.6, k - 0.4), v(-18, 7.7, k - 0.4), v(-6.4, 8.25, k - 0.4), v(9, 8.4, k + 1.6), v(30, 9.4, k + 3)]), 40, 0.018, 4), torfarbe, 0, 0, 0).castShadow = false;
   // Grün am Vordach und Beete davor
   const blatt = [m('#5d9a45'), m('#7fb24f'), m('#3f7d42')], rot = [m('#b4503a'), m('#a8407a'), m('#d9a63f')];
-  const busch = (x, y, z, r, material) => { const n = netz(scene, krone, material, x, y, z); n.scale.set(r, r * 0.85, r); };
+  const gruenes = new Quader(scene, krone), busch = (x, y, z, r, material) => gruenes.setze(material, x, y, z, r, r * 0.85, r);
+  for (let i = 0; i < 26; i++) { const w = i * 2.4, rr = 0.2 * Math.sqrt(i); busch(px + Math.cos(w) * rr, 2.75 - rr * 0.28 + (i % 3) * 0.06, pz + Math.sin(w) * rr * 0.9, 0.34, blatt[i % 3]); }
+  for (let i = 0; i < 14; i++) for (let k = 0; k < 1 + (i * 5) % 4; k++) busch(px - 0.95 + i * 0.15, 2.3 - k * 0.24, pz + 0.95, 0.15 - k * 0.018, blatt[(i + k) % 3]);
   for (let i = 0; i < 9; i++) for (let k = 0; k < 2 + (i * 5) % 3; k++) busch(hx - 2.75 + (i % 3) * 0.28, 3.3 - k * 0.34, -1.05 - i * 0.18, 0.25 - k * 0.035, blatt[(i + k) % 3]);
   for (let i = 0; i < 15; i++) busch(-6.6 + (i * 0.43), 0.3 + (i * 7) % 4 * 0.13, -2.9 - (i * 5) % 3 * 0.35, 0.5 + (i * 3) % 4 * 0.1, i % 4 === 1 ? rot[i % 3] : blatt[i % 3]);
   for (let i = 0; i < 12; i++) busch(8.4 + i * 0.5, 0.3 + (i * 5) % 3 * 0.12, -3 - (i * 7) % 3 * 0.3, 0.5 + (i * 3) % 3 * 0.12, i % 4 === 2 ? rot[(i + 1) % 3] : blatt[i % 3]);
+  gruenes.fertig();
   lichterkette(scene, [v(hx - 2.7, 2.86, -1.03), v(hx - 1.35, 2.6, -1), v(hx, 2.84, -1), v(hx + 1.35, 2.6, -1), v(hx + 2.7, 2.86, -1.03)], 26, [0xffd27a, 0xff7a5c, 0x7fe0d0]);
   const stroh = m('#b98a4a');
   palme(scene, -8.3, -3.6, 7.2, -1.2, 0.3);
