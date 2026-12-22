@@ -21,6 +21,7 @@ async function ladeDaten() {
   } catch { return null; }
 }
 
+let kurs = 0, flocken;
 let T, bild, kamera, schlitten, luft, spur, verdeck, buehne = null, modus = 'kugel', karte = null, kartenmodul, buehnenbau, hoch = 0, kugelRadius = 200, kugelMitte = 0.625;
 
 async function ladeBild() {
@@ -46,6 +47,11 @@ async function ladeBild() {
   spur.teile = Array.from({ length: 260 }, () => ({ l: 0, o: new T.Vector3(0, -99, 0), g: new T.Vector3() }));
   spur.n = 0;
   luft.add(verdeck, spur);
+  // Schneeflocken, die beim Fliegen von vorne nach hinten vorbeiziehen
+  flocken = buehnenbau.punktwolke(150, 0.13, 0xffffff);
+  const f = flocken.geometry.attributes.position;
+  for (let i = 0; i < f.count; i++) f.setXYZ(i, Math.random() * 20 - 10, Math.random() * 9 - 3.5, Math.random() * 20 - 12);
+  luft.add(flocken);
 }
 
 // Ruckelt ein Gerät, wird die Auflösung schrittweise gesenkt
@@ -111,6 +117,7 @@ function zeichne(dt, t) {
   }
   if (g.parent !== luft) { luft.add(g); schlitten.sitzen(); }
   schlitten.bewege(dt, t, 1);
+  flocken.visible = modus === 'flug' && !uhr.ruhig;
   if (modus === 'kugel') {
     // Der Schlitten kreist um die Kugel und verschwindet kurz dahinter
     const D = 12, tan = Math.tan(19 * Math.PI / 180), je = D * tan / (innerHeight / 2);
@@ -136,11 +143,18 @@ function zeichne(dt, t) {
     verdeck.visible = false;
     const hk = Math.max(0, 1.2 - kamera.aspect);
     kamera.fov = mix(38, 52, Math.min(1, hk * 1.4));
-    kamera.position.set(0, 4.3 + hk, 10.5 + hk * 4); kamera.lookAt(0, 0.9 + hk * 0.8, -2); kamera.updateProjectionMatrix();
+    // Je höher der Flug, desto mehr schaut man von oben auf den Schlitten, passend zur Karte
+    const flach = kurven.sanft(hoch);
+    kamera.position.set(0, mix(11.5 + hk * 4, 4.3 + hk, flach), mix(6 + hk * 2, 10.5 + hk * 4, flach)); kamera.lookAt(0, mix(0, 0.9 + hk * 0.8, flach), mix(0, -2, flach)); kamera.updateProjectionMatrix();
     const s = mix(0.42, 0.85, hoch);
     g.scale.setScalar(s);
-    g.position.set(Math.sin(t * 0.6) * 0.5 - 0.7, Math.sin(t * 1.1) * 0.22, 1.2);
-    g.rotation.set(0, Math.PI / 2 - 0.5 + Math.sin(t * 0.45) * 0.14, 0.07 + Math.sin(t * 1.1 + 1) * 0.05, 'YXZ');
+    // Die Nase zeigt genau in die Richtung, in die die Karte vorbeizieht
+    const gier = Math.PI / 2 - kurs - 0.26 * flach + Math.sin(t * 0.45) * 0.06, vx = Math.cos(gier), vz = -Math.sin(gier);
+    g.position.set(Math.sin(t * 0.6) * 0.3 - vx * 1.9 * s, Math.sin(t * 1.1) * 0.22, 0.5 - vz * 1.9 * s);
+    g.rotation.set(0, gier, 0.07 + Math.sin(t * 1.1 + 1) * 0.05, 'YXZ');
+    const f = flocken.geometry.attributes.position, fx = Math.cos(Math.PI / 2 - kurs), fz = -Math.sin(Math.PI / 2 - kurs), um = (x, a, b) => a + ((x - a) % (b - a) + (b - a)) % (b - a);
+    for (let i = 0; i < f.count; i++) f.setXYZ(i, um(f.getX(i) - fx * dt * 11, -10, 10), um(f.getY(i) - dt * 0.8, -3.5, 5.5), um(f.getZ(i) - fz * dt * 11, -12, 8));
+    f.needsUpdate = true;
     g.rotateX(Math.sin(t * 0.6 + 1.2) * 0.1);
     g.updateMatrixWorld(true);
     helfer.s = s;
@@ -193,7 +207,7 @@ const kilometer = m => m > 950 ? `noch ${Math.round(m / 1000).toLocaleString('de
 async function fliege(a, b) {
   const heiss = b.typ === 'tropen';
   musik('flug'); wind(0.7);
-  hoch = 1;
+  hoch = 1; kurs = 0;
   ansage(`Nächster Halt: ${b.name}`, b.ort);
   schnell(true);
   if (!karte || uhr.ruhig) {
@@ -204,7 +218,7 @@ async function fliege(a, b) {
   let gewechselt = false;
   // Kurz vor dem Ziel ziehen schon die Wolken zu, die Karte läuft darunter weiter
   await karte.flug(a, b, s => {
-    hoch = s.hoch;
+    hoch = s.hoch; kurs = s.kurs;
     $('#zusatz').textContent = `${b.ort}, ${kilometer(s.rest)}`;
     if (heiss && !gewechselt && s.u > 0.45) { gewechselt = true; karte.thema('tropen'); }
   });

@@ -128,28 +128,53 @@ export function baueKarte(behaelter) {
     } catch { /* nur eine Beschleunigung */ }
   }
 
-  // Kamerafahrt nach van Wijk und Nuij: hoch genug fliegen, um Start und Ziel zu verbinden
+  // Flugplan: Der Schlitten hängt fest vor der Kamera. Beim Aufsteigen würde die Kamera
+  // nach hinten wegziehen, deshalb rechnet der Plan mit dem Ort der Kamera über dem Boden.
+  // Weder dieser Ort noch die Bildmitte (die je nach Neigung davor liegt) laufen je zurück.
+  const neigung = z => mix(12, 64, kurven.sanft(klemm((z - 3.5) / 9, 0, 1)));
+  function flugplan(a, b) {
+    const d = Math.max(200, entfernung(a, b)), nah = d < 40000, weit = d > 1.5e6;
+    const dauer = nah ? 13 : weit ? 24 : 17, steigen = nah ? 0.34 : weit ? 0.36 : 0.42, N = 480, h = innerHeight;
+    const boden = 16.1, tiefste = innerWidth < 600 ? 2.1 : 2.5;
+    const hoehe = (p, oben) => mix(boden, oben, kurven.sanft(klemm(Math.min(p, 1 - p) / steigen, 0, 1)));
+    const meter = (z, p) => UMFANG * Math.cos(mix(a.lat, b.lat, p) * rad) / (512 * 2 ** z);
+    const vorsprung = (z, p) => 1.5 * h * meter(z, p) * Math.sin(neigung(z) * rad);
+    const tempo = p => h * 0.42 * mix(0.55, 1, kurven.sanft(klemm(p / 0.12, 0, 1))) * mix(0.35, 1, kurven.sanft(klemm((1 - p) / 0.2, 0, 1)));
+    // Beim Steigen kommt der wachsende Vorsprung der Bildmitte dazu, beim Sinken bleibt er stehen
+    const strecke = (oben, faktor = 1) => {
+      const s = [0];
+      let zuvor = vorsprung(boden, 0);
+      for (let i = 1; i <= N; i++) {
+        const p = (i - 0.5) / N, v = vorsprung(hoehe(i / N, oben), i / N);
+        s.push(s[i - 1] + faktor * tempo(p) * meter(hoehe(p, oben), p) * dauer / N + Math.max(0, v - zuvor));
+        zuvor = v;
+      }
+      return s;
+    };
+    let unten = tiefste, oben = boden;
+    for (let i = 0; i < 40; i++) { const m = (unten + oben) / 2; strecke(m)[N] > d ? unten = m : oben = m; }
+    const gipfel = weit ? tiefste + 0.1 : (unten + oben) / 2;
+    const nurSteigen = strecke(gipfel, 0)[N], faktor = Math.max(0.05, (d - nurSteigen) / (strecke(gipfel)[N] - nurSteigen));
+    const weg = strecke(gipfel, faktor);
+    return {
+      d, dauer,
+      bei(p) {
+        const i = klemm(p, 0, 1) * N, j = Math.min(N - 1, Math.floor(i)), z = hoehe(p, gipfel);
+        const mitte = mix(weg[j], weg[j + 1], i - j) * d / weg[N];
+        return { mitte, z, neigung: neigung(z), kamera: mitte - vorsprung(z, p) };
+      },
+    };
+  }
+
   function flug(a, b, jeSchritt) {
-    const d = Math.max(200, entfernung(a, b)), nah = d < 40000;
-    const rho = nah ? 0.72 : d < 1.5e6 ? 1.15 : 1.3;
-    const px = 900, z0 = 16.1, z1 = 16.1;
-    const w0 = px * UMFANG * Math.cos(a.lat * rad) / (512 * 2 ** z0), w1 = px * UMFANG * Math.cos(b.lat * rad) / (512 * 2 ** z1);
-    const r2 = rho * rho;
-    const b0 = (w1 * w1 - w0 * w0 + r2 * r2 * d * d) / (2 * w0 * r2 * d), b1 = (w1 * w1 - w0 * w0 - r2 * r2 * d * d) / (2 * w1 * r2 * d);
-    const q0 = -Math.asinh(b0), q1 = -Math.asinh(b1), S = (q1 - q0) / rho;
-    const dauer = nah ? 13 : d < 1.5e6 ? 15 : 22;
-    let drehung = richtung(a, bogen(a, b, 0.02));
-    return tween(dauer, (_, p) => {
-      // Auf langen Strecken oben im All langsamer werden
-      const e = d > 1.5e6 ? p + 0.62 * Math.sin(2 * Math.PI * p) / (2 * Math.PI) : mix(p, kurven.sanft(p), 0.75), s = e * S;
-      const u = klemm(w0 / (r2 * d) * (Math.cosh(q0) * Math.tanh(rho * s + q0) - Math.sinh(q0)), 0, 1);
-      const w = w0 * Math.cosh(q0) / Math.cosh(rho * s + q0);
-      const mitte = bogen(a, b, u);
-      const zoom = Math.max(innerWidth < 600 ? 2.1 : 2.5, Math.log2(px * UMFANG * Math.cos(mitte[1] * rad) / (512 * w)));
-      if (u < 0.985) drehung = richtung({ lon: mitte[0], lat: mitte[1] }, [b.lon, b.lat]);
-      const hoch = klemm((zoom - 3) / 9, 0, 1);
-      map.jumpTo({ center: mitte, zoom, bearing: drehung * mix(0.35, 1, hoch), pitch: mix(18, 66, hoch), padding: { top: 0, bottom: 0, left: 0, right: 0 } });
-      jeSchritt?.({ p, u, zoom, rest: d * (1 - u), hoch });
+    const plan = flugplan(a, b), { d } = plan;
+    return tween(plan.dauer, (_, p) => {
+      const k = plan.bei(p), u = k.mitte / d, mitte = bogen(a, b, u);
+      // Kurs entlang des Bogens; die Karte dreht nur hoch oben etwas Richtung Norden zurück
+      const v = klemm(u, 0, 0.97), kurs = richtung({ lon: bogen(a, b, v)[0], lat: bogen(a, b, v)[1] }, bogen(a, b, v + 0.02));
+      const drehung = kurs * mix(0.35, 1, kurven.sanft(klemm((k.z - 2.8) / 3.2, 0, 1)));
+      map.jumpTo({ center: mitte, zoom: k.z, bearing: drehung, pitch: k.neigung, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+      jeSchritt?.({ p, u, zoom: k.z, rest: Math.max(0, d - k.mitte), hoch: klemm((k.z - 3) / 9, 0, 1), kurs: (kurs - drehung) * rad });
     }, kurven.linear);
   }
 
@@ -164,7 +189,7 @@ export function baueKarte(behaelter) {
     const c = map.getCenter();
     map.jumpTo({ center: [c.lng + dt * 1.6, c.lat] });
   };
-  return { map, bereit, thema, punkte, route, vorladen, flug, weltkugel, drehe, halt: () => { drehen = 0; } };
+  return { map, bereit, flugplan, thema, punkte, route, vorladen, flug, weltkugel, drehe, halt: () => { drehen = 0; } };
 }
 
 export function entfernung(a, b) {

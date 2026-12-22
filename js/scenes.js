@@ -235,7 +235,7 @@ function strasse({ farbe, tuerfarbe, links, rechts, turm }) {
 }
 
 // Rote Dachpfannen in Reihen
-function ziegeltextur(rx = 9, ry = 4) {
+function ziegeltextur() {
   const t = leinwand(256, 256, x => {
     x.fillStyle = '#8f3f2a'; x.fillRect(0, 0, 256, 256);
     for (let r = 0; r < 4; r++) for (let i = 0; i < 4; i++) {
@@ -245,7 +245,7 @@ function ziegeltextur(rx = 9, ry = 4) {
     }
   });
   t.wrapS = t.wrapT = T.RepeatWrapping;
-  t.repeat.set(rx, ry);
+  t.repeat.set(9, 4);
   return t;
 }
 
@@ -273,7 +273,7 @@ function lochblech(rx) {
 }
 
 function baueTerrasse(ziel, q) {
-  const links = -8.2, rechts = -1.75, vorne = 4.35, hoch = 0.95, mitte = -4.6, breit = rechts - links;
+  const links = -5.05, rechts = 1.4, vorne = 4.35, hoch = 0.95, mitte = -1.75, breit = rechts - links;
   const diele = [m('#6b4a38'), m('#7a5642')], stahl = m(0xb9c0ca, { metalness: 0.7, roughness: 0.3 }), balken = m('#a35f34'), schiefer = m('#34363d'), teak = m('#8f5530'), weiss = m(0xffffff, { roughness: 0.4 });
   q.setze(m('#e9e2d6'), links + breit / 2, hoch / 2 - 0.06, vorne / 2, breit, hoch - 0.1, vorne - 0.1);
   for (let i = 0; i < 17; i++) q.setze(diele[i % 2], links + breit / 2, hoch - 0.05, 0.16 + i * 0.257, breit, 0.1, 0.24);
@@ -293,10 +293,17 @@ function baueTerrasse(ziel, q) {
   for (const x of [links + 0.1, rechts - 0.1]) q.setze(balken, x, 2.55, vorne - 0.18, 0.2, 3.2, 0.2);
   q.setze(balken, links + breit / 2, 4.2, vorne - 0.18, breit + 0.5, 0.24, 0.22);
   q.setze(schnee, links + breit / 2, 4.38, vorne - 0.18, breit + 0.5, 0.14, 0.26);
+  // Sparren vom Balken bis aufs Hausdach, dazu das Geländer auf der Türseite
+  for (let i = 0; i < 6; i++) { const x = links + 0.1 + i * (breit - 0.2) / 5; q.setze(balken, x, 4.24, 1.85, 0.13, 0.16, 4.7); q.setze(schnee, x, 4.35, 1.85, 0.15, 0.07, 4.7); }
+  const seite2 = netz(ziel, new T.PlaneGeometry(2.3, 0.72), lochblech(1.4), rechts, hoch + 0.5, vorne - 1.2);
+  seite2.rotation.y = Math.PI / 2;
+  rohr(rechts, vorne - 1.2, 2.3, false);
+  q.setze(stahl, rechts, hoch + 0.5, vorne - 2.35, 0.07, 1.02, 0.07);
+  for (let i = 0; i < 3; i++) q.setze(diele[i % 2], rechts + 0.2 + i * 0.3, hoch - 0.2 - i * 0.24, 1, 0.34, 0.1, 1.5);
   const punkte = Array.from({ length: 9 }, (_, i) => v(links + 0.1 + i * (breit - 0.2) / 8, i % 2 ? 3.8 : 4.06, vorne - 0.05));
   lichterkette(ziel, punkte, 34, [0xffd27a]);
   const spiel = new T.Group();
-  spiel.position.set(-6.35, 3.95, vorne - 0.05);
+  spiel.position.set(-3.5, 3.95, vorne - 0.05);
   const ringe = [0, 1, 2].map(i => {
     const g = new T.Group();
     for (const k of [0.17, 0.12, 0.07]) netz(g, new T.TorusGeometry(k, 0.013, 6, 28), stahl, 0, 0, 0);
@@ -353,16 +360,16 @@ function baueTerrasse(ziel, q) {
   }
   // Blumenampel neben der Tür, Topf in der Ecke
   const korb = m('#8a5a36');
-  netz(ziel, new T.CylinderGeometry(0.006, 0.006, 0.7, 4), stahl, -7.2, 3.0, 0.75);
-  netz(ziel, new T.SphereGeometry(0.27, 14, 8, 0, 7, Math.PI / 2, Math.PI / 2), korb, -7.2, 2.68, 0.75);
-  netz(ziel, new T.CylinderGeometry(0.27, 0.2, 0.36, 14), m('#b5623c'), -7.7, hoch + 0.18, 3.7);
-  for (let i = 0; i < 9; i++) { netz(ziel, new T.SphereGeometry(0.11, 8, 6), i % 3 ? nadel : farben[i % 5], -7.2 + Math.cos(i * 2.4) * 0.2, 2.74 + (i % 3) * 0.05, 0.75 + Math.sin(i * 2.4) * 0.2); netz(ziel, new T.SphereGeometry(0.13, 8, 6), i % 4 ? nadel : farben[i % 5], -7.7 + Math.cos(i * 2.4) * 0.2, hoch + 0.45 + (i % 3) * 0.1, 3.7 + Math.sin(i * 2.4) * 0.2); }
+  netz(ziel, new T.CylinderGeometry(0.006, 0.006, 0.7, 4), stahl, -4.55, 3.0, 0.75);
+  netz(ziel, new T.SphereGeometry(0.27, 14, 8, 0, 7, Math.PI / 2, Math.PI / 2), korb, -4.55, 2.68, 0.75);
+  netz(ziel, new T.CylinderGeometry(0.27, 0.2, 0.36, 14), m('#b5623c'), -4.6, hoch + 0.18, 3.7);
+  for (let i = 0; i < 9; i++) { netz(ziel, new T.SphereGeometry(0.11, 8, 6), i % 3 ? nadel : farben[i % 5], -4.55 + Math.cos(i * 2.4) * 0.2, 2.74 + (i % 3) * 0.05, 0.75 + Math.sin(i * 2.4) * 0.2); netz(ziel, new T.SphereGeometry(0.13, 8, 6), i % 4 ? nadel : farben[i % 5], -4.6 + Math.cos(i * 2.4) * 0.2, hoch + 0.45 + (i % 3) * 0.1, 3.7 + Math.sin(i * 2.4) * 0.2); }
 
   return {
     tuer: v(mitte + 0.35, hoch + 0.7, 0.4),
-    santa: v(-2.85, hoch, 3.45), santaBlick: -1.6,
+    santa: v(0.05, hoch, 3.45), santaBlick: -1.6,
     ziele: [v(mitte - 1.35, ty + 0.1, tz - 0.05), v(mitte + 1.4, ty + 0.1, tz - 0.15), v(mitte - 1.0, hoch + 0.53, 1.25), v(mitte + 0.75, hoch + 0.53, 1.25)],
-    kamera: [v(-4.0, 4.5, 8.4), v(-4.35, 1.85, 1.9)],
+    kamera: [v(-1.15, 4.5, 8.4), v(-1.5, 1.85, 1.9)],
     bewege: t => ringe.forEach((g, i) => { g.rotation.y = t * (i % 2 ? -1.3 : 1.1) + i; }),
   };
 }
@@ -370,12 +377,12 @@ function baueTerrasse(ziel, q) {
 function hausszene() {
   const scene = grundszene('winter'), q = new Quader(scene);
   boden(scene, paletten.winter.boden);
-  // Weißes Haus mit Ockersockel, Ziegeldach, Holzgaube und Balkon im Giebel
+  // Weißes Haus mit Ockersockel, Ziegeldach und Holzgaube
   const wand = m('#f4f1ea'), sockel = m('#c99a52'), ziegel = m('#b9573a'), altholz = m('#5a3a28'), bretter = m('#7b5034'), laden = m('#6d2b2a'), mauer = m('#a39a8d');
-  q.setze(wand, -0.5, 1.8, -3, 9, 3.6, 6);
-  q.setze(sockel, -0.5, 0.45, -3, 9.12, 0.9, 6.12);
+  q.setze(wand, 0, 1.8, -3, 10, 3.6, 6);
+  q.setze(sockel, 0, 0.45, -3, 10.12, 0.9, 6.12);
   const giebel = new T.Shape([new T.Vector2(-3, 0), new T.Vector2(3, 0), new T.Vector2(0, 3)]);
-  const gg = new T.ExtrudeGeometry(giebel, { depth: 9, bevelEnabled: false });
+  const gg = new T.ExtrudeGeometry(giebel, { depth: 10, bevelEnabled: false });
   gg.rotateY(Math.PI / 2); gg.translate(-5, 3.6, -3);
   netz(scene, gg, wand, 0, 0, 0);
   // Auf der Dachschräge: s = Abstand vom First nach unten, first = vordere Seite
@@ -386,12 +393,11 @@ function hausszene() {
     return n;
   };
   const pfannen = m(0xffffff, { map: ziegeltextur() });
-  // Hinten durchgehend, vorne rechts über dem Balkon ausgeschnitten
-  aufDach(new T.BoxGeometry(11.1, 0.22, 5.05), pfannen, 0, 2.4, 0, -1);
-  aufDach(new T.BoxGeometry(9.6, 0.22, 5.05), pfannen, -0.75, 2.4, 0);
-  aufDach(new T.BoxGeometry(1.5, 0.22, 2.5), m(0xffffff, { map: ziegeltextur(1.4, 2) }), 4.8, 1.125, 0);
-  for (const seite of [1, -1]) aufDach(new T.BoxGeometry(11.15, 0.3, 1.15), schnee, 0, 0.62, 0.14, seite);
-  aufDach(new T.BoxGeometry(9.65, 0.2, 0.42), schnee, -0.75, 4.72, 0.16);
+  for (const seite of [1, -1]) {
+    aufDach(new T.BoxGeometry(11.1, 0.22, 5.05), pfannen, 0, 2.4, 0, seite);
+    aufDach(new T.BoxGeometry(11.15, 0.3, 1.15), schnee, 0, 0.62, 0.14, seite);
+    aufDach(new T.BoxGeometry(11.15, 0.2, 0.42), schnee, 0, 4.72, 0.16, seite);
+  }
   // Liegengebliebener Schnee auf den Ziegeln
   [[-4.5, 1.5, 0.95], [-3.4, 1.35, 0.8], [1.5, 1.4, 1.1], [4.2, 1.45, 1.1], [-4.6, 4.2, 0.85], [0.3, 4.3, 1.2], [2.8, 4.2, 1]].forEach(([x, w, r]) => { const f = aufDach(new T.SphereGeometry(1, 16, 8), schnee, x, w, 0.1); f.scale.set(r, 0.13, 0.48); });
   q.setze(schnee, 0, 6.88, -3, 11.1, 0.34, 0.75);
@@ -408,17 +414,6 @@ function hausszene() {
     aufDach(new T.BoxGeometry(b + 0.2, 0.16, h + 0.2), m('#6f7480'), x, w, 0.14);
     aufDach(new T.BoxGeometry(b, 0.06, h), warm, x, w, 0.23).castShadow = false;
   }
-  // Balkon unter dem Dachüberstand rechts
-  const holzgiebel = new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-2.8, 0), new T.Vector2(2.8, 0), new T.Vector2(0, 2.8)]), { depth: 0.08, bevelEnabled: false });
-  holzgiebel.rotateY(Math.PI / 2);
-  netz(scene, holzgiebel, bretter, 4, 3.6, -3);
-  q.setze(warm, 4.1, 4.4, -2.4, 0.05, 1.5, 0.8);
-  q.setze(bretter, 4.7, 3.5, -2.7, 1.45, 0.16, 5);
-  for (let i = 0; i < 19; i++) q.setze(i % 2 ? bretter : altholz, 5.36, 4.05, -5.05 + i * 0.26, 0.07, 1, 0.22);
-  for (let i = 0; i < 6; i++) q.setze(i % 2 ? bretter : altholz, 4.12 + i * 0.245, 4.05, -0.28, 0.21, 1, 0.07);
-  q.setze(altholz, 4.7, 4.58, -0.28, 1.5, 0.09, 0.12); q.setze(altholz, 5.36, 4.58, -2.7, 0.12, 0.09, 4.9);
-  q.setze(schnee, 4.7, 4.66, -0.28, 1.5, 0.08, 0.14);
-  for (const z of [-0.28, -5.1]) q.setze(altholz, 5.36, 1.85, z, 0.16, 3.7, 0.16);
   // Heller Kamin
   const kx = 3;
   q.setze(m('#d9d0bf'), kx, 7.1, -3, 1.15, 2.4, 1.05);
@@ -428,25 +423,21 @@ function hausszene() {
   for (const s of [-1, 1]) q.setze(schnee, kx, 8.52, -3 + s * 0.55, 1.4, 0.16, 0.2);
   q.setze(m(0x120f14), kx, 8.45, -3, 0.95, 0.04, 0.85);
   const terrasse = baueTerrasse(scene, q);
-  for (const x of [2.5]) {
-    q.setze(altholz, x, 2.1, 0.04, 1.45, 1.4, 0.1);
-    q.setze(warm, x, 2.1, 0.08, 1.25, 1.2, 0.08);
-    q.setze(altholz, x, 2.1, 0.13, 0.07, 1.2, 0.05); q.setze(altholz, x, 2.1, 0.13, 1.25, 0.07, 0.05);
-    q.setze(schnee, x, 1.38, 0.18, 1.6, 0.13, 0.36);
-    for (const s of [-1, 1]) { q.setze(laden, x + s * 1.02, 2.1, 0.06, 0.52, 1.4, 0.08); for (let i = 0; i < 6; i++) q.setze(altholz, x + s * 1.02, 1.6 + i * 0.2, 0.11, 0.42, 0.04, 0.03); }
-  }
-  tuer(scene, q, -0.4, 0.18, 0.06, '#7a4527');
-  q.setze(stein, -0.4, 0.09, 0.85, 2.3, 0.18, 1.6);
+  q.setze(altholz, 4.3, 2.2, 0.04, 0.95, 1.3, 0.1); q.setze(warm, 4.3, 2.2, 0.08, 0.78, 1.12, 0.08);
+  q.setze(altholz, 4.3, 2.2, 0.13, 0.06, 1.12, 0.05); q.setze(altholz, 4.3, 2.3, 0.13, 0.78, 0.06, 0.05);
+  q.setze(schnee, 4.3, 1.53, 0.18, 1.1, 0.12, 0.34);
+  tuer(scene, q, 2.6, 0.18, 0.06, '#7a4527');
+  q.setze(stein, 2.6, 0.09, 0.85, 2.3, 0.18, 1.6);
   // Gekreuzter Holzzaun auf einer niedrigen Mauer, in der Mitte offen
   for (const s of [-1, 1]) {
-    const mitte = s * 5.5 - 0.4;
+    const mitte = s * 5.5 + 2.6;
     q.setze(mauer, mitte, 0.25, 5.4, 8.4, 0.5, 0.36);
     q.setze(schnee, mitte, 0.54, 5.4, 8.5, 0.1, 0.44);
     for (const h of [0.78, 1.18]) q.setze(altholz, mitte, h, 5.4, 8.3, 0.06, 0.05);
     for (let i = 0; i < 22; i++) for (const k of [-1, 1]) q.setze(bretter, mitte - 4 + i * 0.38, 0.98, 5.4 + k * 0.05, 0.075, 1.05, 0.06, 0, k * 0.5);
-    q.setze(mauer, s * 1.35 - 0.4, 0.75, 5.4, 0.38, 1.5, 0.42); q.setze(schnee, s * 1.35 - 0.4, 1.56, 5.4, 0.46, 0.14, 0.5);
+    q.setze(mauer, s * 1.35 + 2.6, 0.75, 5.4, 0.38, 1.5, 0.42); q.setze(schnee, s * 1.35 + 2.6, 1.56, 5.4, 0.46, 0.14, 0.5);
   }
-  q.setze(m('#8f98a8'), 1.35, 1.05, 5.64, 0.34, 0.42, 0.12);
+  q.setze(m('#8f98a8'), 3.95, 1.05, 5.64, 0.34, 0.42, 0.12);
   // Nachbarhäuser am Hang
   for (const [x, z, b, dreh] of [[-15.5, -9, 6, 0.25], [16, -8, 7, -0.2]]) {
     const n = new T.Group(), qn = new Quader(n);
@@ -464,13 +455,13 @@ function hausszene() {
   q.fertig();
   lichterkette(scene, [v(-5.4, 3.3, 0.6), v(-2.7, 3.07, 0.68), v(0, 3.3, 0.66), v(2.7, 3.07, 0.68), v(5.4, 3.3, 0.6)], 34, [0xffd27a, 0xff7a5c, 0x9fd4ff]);
   [[-8.6, -3.6, 4.6], [-11.4, 1, 3.8], [9, -4.6, 5], [10.6, 0, 3.8], [-11, -14, 7], [11, -15, 7], [-4, -14, 7.5], [5, -15, 8]].forEach(([x, z, h]) => tanne(scene, x, z, h));
-  tanne(scene, 6.7, 2.6, 3.4, true);
+  tanne(scene, 7.2, 2.2, 3.4, true);
   // Schneemann
-  for (const [y, r] of [[0.5, 0.55], [1.25, 0.4], [1.8, 0.27]]) netz(scene, new T.SphereGeometry(r, 18, 12), schnee, 3.5, y, 3.3);
-  const ruebe = netz(scene, new T.ConeGeometry(0.06, 0.36, 8), leucht(0xff8a3c, 0.4), 3.45, 1.8, 3.65);
+  for (const [y, r] of [[0.5, 0.55], [1.25, 0.4], [1.8, 0.27]]) netz(scene, new T.SphereGeometry(r, 18, 12), schnee, 5, y, 3.9);
+  const ruebe = netz(scene, new T.ConeGeometry(0.06, 0.36, 8), leucht(0xff8a3c, 0.4), 4.95, 1.8, 4.25);
   ruebe.rotation.x = Math.PI / 2;
-  netz(scene, new T.CylinderGeometry(0.2, 0.2, 0.32, 14), mat.schwarz, 3.5, 2.14, 3.3);
-  netz(scene, new T.CylinderGeometry(0.33, 0.33, 0.04, 14), mat.schwarz, 3.5, 1.99, 3.3);
+  netz(scene, new T.CylinderGeometry(0.2, 0.2, 0.32, 14), mat.schwarz, 5, 2.14, 3.9);
+  netz(scene, new T.CylinderGeometry(0.33, 0.33, 0.04, 14), mat.schwarz, 5, 1.99, 3.9);
   const huegel = m(0xb9c8ea);
   for (const [x, z, r] of [[-26, -34, 17], [4, -44, 22], [30, -36, 18]]) netz(scene, new T.SphereGeometry(r, 24, 14), huegel, x, -r * 0.55, z).castShadow = false;
   const rauch = Array.from({ length: 7 }, (_, i) => {
@@ -771,6 +762,7 @@ export function baueBuehne(ort, schlitten, kamera) {
     return tween(dauer, p => { blick.ort.lerpVectors(o, nach[0], p); blick.ziel.lerpVectors(z, nach[1], p); }, kurven.weich);
   };
 
+  const landeblick = b.kamera.land ?? [b.kamera.weit[0].clone().lerp(b.kamera.nah[0], 0.3), b.kamera.weit[1].clone().lerp(b.kamera.nah[1], 0.35)];
   let lauf = 1;
   const parken = () => { g.position.copy(park.ort); g.rotation.set(0, park.blick, 0); };
   const folge = async (punkte, dauer, kurve, hin) => {
@@ -787,7 +779,7 @@ export function baueBuehne(ort, schlitten, kamera) {
 
   async function landen() {
     const p = park.ort;
-    fahre(b.kamera.land ?? [b.kamera.weit[0].clone().lerp(b.kamera.nah[0], 0.3), b.kamera.weit[1].clone().lerp(b.kamera.nah[1], 0.35)], 4);
+    fahre(landeblick, 4);
     await folge([v(p.x - 17, p.y + 8, p.z - 5), v(p.x - 10, p.y + 5.5, p.z + 0.5), v(p.x - 4.5, p.y + 1.4, p.z + 0.3), p.clone()], 3.8, kurven.aus, true);
     parken();
     lauf = 0;
@@ -880,8 +872,8 @@ export function baueBuehne(ort, schlitten, kamera) {
   async function einsteigen() {
     const s = santa.g, von = s.position.clone(), nach = welt(v(0.2, 0.36, 0)), w = s.rotation.y;
     santa.pose(0.6, 0.6, 0.35);
-    if (b.terrasse) fahre(b.kamera.land, 1.5);
-    await tween(b.terrasse ? 1.5 : 0.95, (p, q) => {
+    fahre(landeblick, b.terrasse ? 1.6 : 1.3);
+    await tween(b.terrasse ? 1.6 : 1.3, (p, q) => {
       s.position.lerpVectors(von, nach, p);
       s.position.y += Math.sin(Math.PI * p) * 1.5;
       s.rotation.y = mix(w, park.blick, q);
@@ -892,9 +884,10 @@ export function baueBuehne(ort, schlitten, kamera) {
   async function abheben() {
     lauf = 1;
     const p = park.ort;
-    await tween(0.45, q => { g.position.x = p.x - Math.sin(q * Math.PI) * 0.25; });
     const z = blick.ziel.clone(), o = blick.ort.clone();
-    tween(2.6, q => { blick.ziel.set(mix(z.x, 5, q), mix(z.y, p.y + 5, q), z.z); blick.ort.lerpVectors(o, b.kamera.weit[0], q * 0.7); });
+    // Die Kamera folgt langsamer als der Schlitten, damit er im Bild immer nach vorne zieht
+    const nachher = v(0, 0, 0);
+    tween(2.7, (_, q) => { nachher.copy(g.position).sub(p).multiplyScalar(0.45); blick.ziel.copy(z).add(nachher); blick.ort.lerpVectors(o, b.kamera.weit[0], kurven.sanft(q) * 0.4); }, kurven.linear);
     await folge([p.clone(), v(p.x + 4, p.y + 0.9, p.z + 0.3), v(p.x + 10, p.y + 5, p.z - 1), v(p.x + 19, p.y + 12, p.z - 6)], 2.7, kurven.ein, false);
   }
   async function briefFliegt() {
