@@ -3,6 +3,11 @@ const $ = s => document.querySelector(s);
 const tick = ms => new Promise(r => setTimeout(r, ms));
 const klick = el => new Promise(r => el.addEventListener('click', r, { once: true }));
 
+const amEnde = () => { const b = $('#blatt'); $('#mehr').classList.toggle('da', b.scrollHeight - b.scrollTop - b.clientHeight > 12); };
+$('#blatt').addEventListener('scroll', amEnde, { passive: true });
+addEventListener('resize', amEnde);
+$('#mehr').addEventListener('click', () => $('#blatt').scrollTo({ top: $('#blatt').scrollHeight, behavior: 'smooth' }));
+
 export async function zeigeBrief(station, letzter, ruhig, papierklang) {
   const { brief } = station, dlg = $('#post'), umschlag = $('#umschlag'), blatt = $('#blatt');
   $('#adressat').textContent = station.name;
@@ -23,6 +28,7 @@ export async function zeigeBrief(station, letzter, ruhig, papierklang) {
   dlg.classList.add('offen');
   await tick(ruhig ? 50 : 620);
   dlg.classList.add('lesen');
+  amEnde();
   await tick(ruhig ? 50 : 500);
   $('#weiter').focus({ preventScroll: true });
   await klick($('#weiter'));

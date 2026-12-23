@@ -64,6 +64,10 @@ h1,.tafel h2{font:600 clamp(2.9rem,1.6rem + 6.2vw,5.6rem)/.95 Titel,Georgia,seri
 #blatt h2{font:inherit;font-size:1.18em;margin:0 0 .5em}
 #blatt p{margin:0 0 .65em;text-wrap:pretty}
 #blatt .schluss{margin:1em 0 0}
+/* Nur wenn der Brief länger als der Bildschirm ist: deutlicher Hinweis am unteren Rand */
+#mehr{position:sticky;bottom:calc(-1*clamp(26px,5vw,40px));display:block;width:calc(100% + 24px);height:96px;margin:-96px -12px 0;padding:44px 0 0;border:0;cursor:pointer;color:#a81824;font:700 1.2rem/1 Text,system-ui,sans-serif;background:linear-gradient(#fbf1dc00,var(--papier) 45%);opacity:0;pointer-events:none;transition:opacity .25s}
+#mehr.da{opacity:1;pointer-events:auto}
+#mehr::after{content:'';display:inline-block;width:.5em;height:.5em;margin-left:.6em;border:solid;border-width:0 3px 3px 0;transform:translateY(-.2em) rotate(45deg)}
 #weiter{align-self:end;opacity:0;pointer-events:none;transition:opacity .3s .15s,transform .16s var(--aus)}
 .lesen #blatt{opacity:1;transform:none;pointer-events:auto}
 .lesen #weiter{opacity:1;pointer-events:auto}
