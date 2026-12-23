@@ -1,8 +1,8 @@
 // Die fünf gezeichneten Orte und was dort passiert.
 import * as T from '../vendor/three.module.js';
-import { tween, pause, kurven, mix, uhr } from './engine.js';
-import { baueGeschenk, baueUmschlag, mat } from './sleigh.js';
-import { klang } from './sound.js';
+import { tween, pause, kurven, mix, uhr } from './engine.js?v=754d3de1db';
+import { baueGeschenk, baueUmschlag, mat } from './sleigh.js?v=754d3de1db';
+import { klang } from './sound.js?v=754d3de1db';
 
 const v = (x, y, z) => new T.Vector3(x, y, z);
 // Gleiche Farben teilen sich ein Material, damit alles in wenigen Zeichenaufrufen landet
@@ -1111,7 +1111,7 @@ const bogenflug = (ding, von, nach, hoehe, dauer, warten = 0, dreh = 0) => tween
 }, kurven.sanft, warten);
 
 export function baueBuehne(ort, schlitten, kamera) {
-  const b = bauplan[ort.typ](ort);
+  const b = (bauplan[ort.typ] ?? bauplan.haustuer)(ort);
   const { scene, park } = b;
   const { g, santa } = schlitten;
   const blick = { ort: b.kamera.weit[0].clone(), ziel: b.kamera.weit[1].clone() };

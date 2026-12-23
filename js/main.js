@@ -1,7 +1,7 @@
 // Ablauf der Reise: Start, Einladen, Flug, Ankunft, Brief, nächste Station.
-import { uhr, beiJedemBild, tween, pause, kurven, mix } from './engine.js';
-import { tonStarten, musik, wind, klang, tonUmschalten } from './sound.js';
-import { zeigeBrief } from './letter.js';
+import { uhr, beiJedemBild, tween, pause, kurven, mix } from './engine.js?v=754d3de1db';
+import { tonStarten, musik, wind, klang, tonUmschalten } from './sound.js?v=754d3de1db';
+import { zeigeBrief } from './letter.js?v=754d3de1db';
 
 const $ = s => document.querySelector(s);
 const klick = el => new Promise(r => el.addEventListener('click', r, { once: true }));
@@ -12,7 +12,7 @@ async function ladeDaten() {
   if (!/^[\w-]{43}$/.test(schluessel)) return null;
   try {
     const roh = Uint8Array.from(atob(schluessel.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
-    const antwort = await fetch('stationen.enc');
+    const antwort = await fetch('stationen.enc?v=754d3de1db');
     if (!antwort.ok) return null;
     const paket = new Uint8Array(await antwort.arrayBuffer());
     const key = await crypto.subtle.importKey('raw', roh, 'AES-GCM', false, ['decrypt']);
@@ -33,8 +33,8 @@ async function ladeBild() {
   bild.shadowMap.enabled = true;
   bild.shadowMap.type = T.PCFShadowMap;
   kamera = new T.PerspectiveCamera(38, 1, 0.1, 260);
-  const sl = await import('./sleigh.js');
-  buehnenbau = await import('./scenes.js');
+  const sl = await import('./sleigh.js?v=754d3de1db');
+  buehnenbau = await import('./scenes.js?v=754d3de1db');
   schlitten = sl.baueSchlitten();
   luft = new T.Scene();
   luft.add(new T.HemisphereLight(0xc3d2ff, 0x4a4f78, 1.9));
@@ -186,7 +186,13 @@ function betrete(ort) {
   document.body.dataset.modus = 'buehne';
   $('#karte').style.visibility = 'hidden';
   buehne?.weg();
-  buehne = bild ? buehnenbau.baueBuehne(ort, schlitten, kamera) : null;
+  try {
+    buehne = bild ? buehnenbau.baueBuehne(ort, schlitten, kamera) : null;
+  } catch (e) {
+    // Eine kaputte Szene darf die Reise nicht anhalten, der Brief kommt trotzdem
+    console.debug('Szene:', e.message);
+    buehne = null;
+  }
   if (buehne) bild.compile(buehne.scene, kamera);
   else document.body.dataset.ort = ort.typ;
   return buehne ?? leereBuehne;
@@ -330,7 +336,7 @@ async function start() {
   }
   if (bild) {
     try {
-      kartenmodul = await import('./map.js');
+      kartenmodul = await import('./map.js?v=754d3de1db');
       karte = kartenmodul.baueKarte('karte');
     } catch (e) { console.debug('Ohne Karte:', e.message); karte = null; }
   } else document.body.classList.add('flach');
