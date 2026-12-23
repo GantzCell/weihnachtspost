@@ -1,8 +1,8 @@
 // Die fünf gezeichneten Orte und was dort passiert.
 import * as T from '../vendor/three.module.js';
-import { tween, pause, kurven, mix, uhr } from './engine.js?v=754d3de1db';
-import { baueGeschenk, baueUmschlag, mat } from './sleigh.js?v=754d3de1db';
-import { klang } from './sound.js?v=754d3de1db';
+import { tween, pause, kurven, mix, uhr } from './engine.js?v=0b4a89bfb6';
+import { baueGeschenk, baueUmschlag, mat } from './sleigh.js?v=0b4a89bfb6';
+import { klang } from './sound.js?v=0b4a89bfb6';
 
 const v = (x, y, z) => new T.Vector3(x, y, z);
 // Gleiche Farben teilen sich ein Material, damit alles in wenigen Zeichenaufrufen landet

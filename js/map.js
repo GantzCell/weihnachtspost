@@ -1,6 +1,6 @@
 // Winterkarte als Globus und die Kamerafahrt zwischen zwei Orten.
 import * as gl from '../vendor/maplibre-gl.mjs';
-import { tween, kurven, mix, klemm, uhr } from './engine.js?v=754d3de1db';
+import { tween, kurven, mix, klemm, uhr } from './engine.js?v=0b4a89bfb6';
 
 const themen = {
   winter: { land: '#a9bbdc', wasser: '#152a55', wald: '#7f98c4', gruen: '#b7c7e4', strasse: '#ffd58f', himmel: '#0d1a3c', horizont: '#4d66a3', nebel: '#6f86bd', dach: '#f4f8ff', wand: '#8793b8', licht: '#cfdcff' },
