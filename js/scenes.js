@@ -1,4 +1,4 @@
-// Die vier gezeichneten Orte und was dort passiert.
+// Die fünf gezeichneten Orte und was dort passiert.
 import * as T from '../vendor/three.module.js';
 import { tween, pause, kurven, mix, uhr } from './engine.js';
 import { baueGeschenk, baueUmschlag, mat } from './sleigh.js';
@@ -184,6 +184,7 @@ const bauplan = {
   abflug: plattenbau,
   haustuer: loggienstrasse,
   schornstein: hausszene,
+  wohnanlage,
   tropen: hotelszene,
 };
 
@@ -796,6 +797,152 @@ function flagge(land) {
     }
     if (land === 'lk') { f('#f2b632', 0, 0, 120, 76); f('#0b6b58', 6, 6, 15, 64); f('#e07a28', 21, 6, 15, 64); f('#8c1d38', 42, 6, 72, 64); x.fillStyle = '#f2b632'; x.beginPath(); x.ellipse(78, 40, 20, 13, 0, 0, 7); x.fill(); x.fillRect(62, 46, 6, 16); x.fillRect(86, 46, 6, 16); x.fillRect(94, 18, 4, 40); }
   });
+}
+
+// Hausschild mit Streifen und Wappen, der Name kommt aus den verschlüsselten Daten
+function hausschild(text) {
+  return leinwand(1024, 268, x => {
+    x.fillStyle = '#f4f3ec'; x.fillRect(0, 0, 1024, 268);
+    x.fillStyle = '#4fa63a'; x.fillRect(0, 34, 1024, 30);
+    x.fillStyle = '#f3b548'; x.fillRect(0, 64, 1024, 26);
+    // Wappen: grüner Strauß auf Gold
+    x.beginPath(); x.moveTo(52, 26); x.lineTo(228, 26); x.lineTo(228, 150); x.bezierCurveTo(228, 212, 184, 240, 140, 250); x.bezierCurveTo(96, 240, 52, 212, 52, 150); x.closePath();
+    x.fillStyle = '#f2b93c'; x.fill(); x.lineWidth = 7; x.strokeStyle = '#2e2a22'; x.stroke();
+    x.strokeStyle = '#2f7a36'; x.fillStyle = '#2f7a36'; x.lineCap = 'round'; x.lineWidth = 6;
+    for (let i = -3; i < 4; i++) {
+      const ex = 140 + i * 21, ey = 66 + Math.abs(i) * 11;
+      x.beginPath(); x.moveTo(140 - i * 5, 226); x.quadraticCurveTo(140 + i * 3, 160, ex, ey); x.stroke();
+      for (const k of [0, 0.3, 0.6]) for (const s of [-1, 1]) { x.beginPath(); x.ellipse(ex + (140 - ex) * k * 0.7 + s * 9, ey + k * 90, 12, 5.5, s * -0.8, 0, 7); x.fill(); }
+    }
+    x.fillRect(118, 176, 44, 12);
+    x.fillStyle = '#26282c'; x.font = '400 122px Text, sans-serif'; x.textAlign = 'left'; x.fillText(text, 268, 212, 720);
+  });
+}
+function haltestelle(text) {
+  return leinwand(256, 384, x => {
+    x.fillStyle = '#eeefe9'; x.fillRect(0, 0, 256, 384);
+    x.fillStyle = '#1f7d43'; x.beginPath(); x.arc(128, 118, 96, 0, 7); x.fill();
+    x.fillStyle = '#f6d13c'; x.beginPath(); x.arc(128, 118, 76, 0, 7); x.fill();
+    x.fillStyle = '#1f7d43'; x.font = '700 116px Text, sans-serif'; x.textAlign = 'center'; x.fillText('H', 128, 158);
+    x.fillStyle = '#26282c'; x.font = '700 42px Text, sans-serif'; x.fillText(text, 128, 266, 232);
+    x.fillStyle = '#e2652f'; x.fillRect(0, 288, 256, 36);
+    x.fillStyle = '#9aa0a8'; for (const y of [340, 358]) x.fillRect(24, y, 208, 7);
+  });
+}
+
+// Graues Eckhaus mit Glasfront unter dem Überhang, blauen Balkonen und Bushaltestelle davor
+function wohnanlage({ schild = '', adresse = '' }) {
+  const scene = grundszene('winter'), q = new Quader(scene), z = -4, zg = -4.95;
+  boden(scene, paletten.winter.boden);
+  const putz = m('#bdbab4'), kante = m('#7d8088'), weiss = m('#f1f1ec'), rolladen = m('#d5d4cf'), stahl = m('#3c4753'), blau = m('#4a78b8'), gelb = m('#f0b41f');
+  const bunt = [leucht(0xffd27a, 2), leucht(0xff6a55, 1.6), leucht(0x8fd0ff, 1.6)];
+
+  // Haupthaus: Obergeschosse ragen über das verglaste Erdgeschoss
+  q.setze(putz, 0.4, 6.55, z - 4.5, 10, 6.9, 9);
+  q.setze(putz, 0.4, 1.55, z - 5.05, 9.8, 3.1, 8);
+  q.setze(kante, 0.4, 10.1, z - 4.4, 10.5, 0.24, 9.7); q.setze(schnee, 0.4, 10.34, z - 4.4, 10.5, 0.26, 9.7);
+  for (const [x, b] of [[-4.35, 0.5], [3.35, 0.42], [5.18, 0.44]]) q.setze(putz, x, 1.55, z - 0.24, b, 3.1, 0.46);
+  q.setze(stein, 0.4, 0.07, -3.9, 10, 0.14, 2.3);
+
+  // Glasfront mit dunklen Stahlrahmen, rechts darin die Tür
+  const scheibe = (x, b, an) => {
+    q.setze(stahl, x, 1.6, zg, b, 2.95, 0.1);
+    q.setze(an ? warm : dunkelglas, x, 1.3, zg + 0.06, b - 0.1, 2.05, 0.06);
+    q.setze(an ? dunkelglas : warm, x, 2.7, zg + 0.06, b - 0.1, 0.6, 0.06);
+  };
+  for (let i = 0; i < 6; i++) scheibe(-3.72 + i * 0.77, 0.77, i % 3 !== 1);
+  for (const x of [3.95, 4.62]) scheibe(x, 0.67, x < 4);
+  const tx = 1.6;
+  q.setze(stahl, tx, 1.6, zg + 0.04, 1.9, 2.95, 0.14);
+  for (const s of [-1, 1]) { q.setze(warm, tx + s * 0.43, 1.3, zg + 0.12, 0.74, 2.1, 0.06); q.setze(mat.gold, tx + s * 0.1, 1.2, zg + 0.18, 0.05, 0.5, 0.06); }
+  q.setze(warm, tx, 2.72, zg + 0.12, 1.6, 0.5, 0.06);
+  kranz(scene, tx, 1.8, zg + 0.26, 0.3);
+  const licht = new T.PointLight(0xffbf66, 16, 10, 1.6); licht.position.set(tx, 2.75, z + 0.9); scene.add(licht);
+  const innen = new T.PointLight(0xffc070, 9, 8, 1.6); innen.position.set(-2.4, 2.4, z + 0.8); scene.add(innen);
+  for (const x of [0.3, 2.85]) tanne(scene, x, z + 0.55, 1.4, true);
+
+  // Schild, kleine Adresstafel und Lichterkette an der Kante
+  q.setze(kante, -1.55, 4.18, z + 0.05, 5.5, 1.52, 0.12); q.setze(schnee, -1.55, 5, z + 0.12, 5.55, 0.14, 0.26);
+  netz(scene, new T.PlaneGeometry(5.36, 1.4), leuchtbild(hausschild(schild)), -1.55, 4.18, z + 0.12).castShadow = false;
+  if (adresse) netz(scene, new T.PlaneGeometry(1.3, 0.24), leuchtbild(leinwand(416, 77, x => { x.fillStyle = '#eceae3'; x.fillRect(0, 0, 416, 77); x.fillStyle = '#2b2d33'; x.font = '700 44px Text, sans-serif'; x.textAlign = 'center'; x.fillText(adresse, 208, 53, 392); })), -3.65, 3.27, z + 0.03).castShadow = false;
+  lichterkette(scene, Array.from({ length: 11 }, (_, i) => v(-4.6 + i, i % 2 ? 2.86 : 3.08, z + 0.1)), 40, [0xffd27a]);
+
+  // Stern aus Lämpchen auf der leeren Giebelwand
+  const lampen = new Quader(scene, new T.SphereGeometry(0.075, 8, 6)), ecke = i => { const w = Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 0.58 : 1.4; return [-1.55 + Math.cos(w) * r, 7.5 + Math.sin(w) * r]; };
+  for (let i = 0; i < 10; i++) for (let k = 0; k < 5; k++) { const [ax, ay] = ecke(i), [bx, by] = ecke(i + 1); lampen.setze(bunt[0], mix(ax, bx, k / 5), mix(ay, by, k / 5), z + 0.09, 1, 1, 1); }
+  lampen.fertig();
+
+  // Zwei Fensterreihen rechts: schmal mit Brüstung, breit mit Rollladen, jeweils mit Lichterbogen
+  const fenster = (x, y, b, h, an, zu) => {
+    q.setze(weiss, x, y, z + 0.04, b + 0.16, h + 0.16, 0.12); q.setze(an ? warm : dunkelglas, x, y, z + 0.09, b, h, 0.08);
+    if (zu) { q.setze(rolladen, x, y + h / 2 - zu / 2, z + 0.13, b, zu, 0.05); for (let i = 1; i < zu / 0.12; i++) q.setze(kante, x, y + h / 2 - i * 0.12, z + 0.158, b, 0.012, 0.01); }
+    q.setze(weiss, x, y - zu / 2, z + 0.14, 0.05, h - zu, 0.03);
+    if (an) for (let i = 0; i < 7; i++) q.setze(bunt[0], x - 0.27 + i * 0.09, y - h / 2 + 0.1 + Math.sin((i + 0.5) / 7 * Math.PI) * 0.22, z + 0.18, 0.045, 0.06, 0.045);
+  };
+  for (const [y, an] of [[5.05, true], [7.95, false]]) {
+    fenster(2.5, y, 0.8, 1.2, !an, an ? 0.5 : 0); q.setze(weiss, 2.5, y - 1.07, z + 0.06, 0.92, 0.86, 0.1); q.setze(schnee, 2.5, y - 1.53, z + 0.15, 1.05, 0.09, 0.26);
+    q.setze(blau, 2.5, y - 0.45, z + 0.24, 1.25, 0.05, 0.05);
+    fenster(4.15, y, 1.1, 1.2, an, 0.42); q.setze(schnee, 4.15, y - 0.7, z + 0.15, 1.3, 0.09, 0.26);
+  }
+
+  // Blaue Balkone an der linken Hausseite
+  for (let s = 0; s < 3; s++) for (const bz of [-5.6, -9]) {
+    const y = 3.3 + s * 2.35, bx = -5.3;
+    q.setze(blau, bx, y, bz, 1.4, 0.16, 2.3); q.setze(schnee, bx, y + 0.11, bz, 1.4, 0.07, 2.3);
+    q.setze(blau, bx, y + 1, bz + 1.12, 1.4, 0.07, 0.07); q.setze(blau, bx - 0.67, y + 1, bz, 0.07, 0.07, 2.3); q.setze(schnee, bx, y + 1.06, bz + 1.12, 1.4, 0.06, 0.1);
+    for (let i = 0; i < 8; i++) q.setze(blau, bx - 0.66 + i * 0.19, y + 0.54, bz + 1.12, 0.035, 0.92, 0.035);
+    for (let i = 0; i < 9; i++) q.setze(blau, bx - 0.67, y + 0.54, bz - 1.05 + i * 0.26, 0.035, 0.92, 0.035);
+    for (let i = 0; i < 7; i++) q.setze(bunt[(i + s) % 3], bx - 0.6 + i * 0.2, y + 0.92 - (i % 2) * 0.07, bz + 1.19, 0.065, 0.065, 0.065);
+  }
+
+  // Niedriger Flügel mit Ziegeldach, etwas zurückgesetzt
+  const fx = 13.4, fb = 16, fz = -6, pfannen = m(0xffffff, { map: ziegeltextur() });
+  q.setze(putz, fx, 3.3, fz - 3, fb, 6.6, 6);
+  q.setze(stahl, fx, 1.2, fz + 0.03, fb, 1.9, 0.1);
+  for (let i = 0; i < 12; i++) q.setze(i % 4 === 2 ? warm : dunkelglas, 6.2 + i * 1.3, 1.2, fz + 0.08, 1.16, 1.7, 0.08);
+  for (let i = 0; i < 7; i++) for (const [s, y] of [3.35, 5.5].entries()) { const x = 6.5 + i * 2.2; q.setze(weiss, x, y, fz + 0.04, 1.14, 1.5, 0.1); q.setze((i + s) % 3 ? warm : dunkelglas, x, y, fz + 0.08, 1, 1.36, 0.08); q.setze(weiss, x, y, fz + 0.13, 0.05, 1.36, 0.03); q.setze(schnee, x, y - 0.8, fz + 0.14, 1.2, 0.08, 0.24); }
+  const dach = (material, dick, tief, s, hoch) => { const n = netz(scene, new T.BoxGeometry(fb + 0.3, dick, tief), material, fx, 7.6 - s * Math.sin(0.5) + hoch * Math.cos(0.5), fz - 1.5 + s * Math.cos(0.5) + hoch * Math.sin(0.5)); n.rotation.x = 0.5; };
+  dach(pfannen, 0.22, 4.4, 0, 0); dach(schnee, 0.24, 2.3, -1.05, 0.16); dach(schnee, 0.18, 0.4, 2.02, 0.16);
+
+  // Gelbes Nachbarhaus mit steilem Dach jenseits der Einfahrt
+  const n = new T.Group(), qn = new Quader(n), creme = m('#ffd98a'), braun = m('#7a4b3a'), nb = 7.4, nh = 5.8, rise = nb * 0.6, w = Math.atan(1.2), l = nb / 2 / Math.cos(w) + 0.45;
+  qn.setze(creme, 0, nh / 2, 0, nb, nh, 9); qn.setze(m('#8c8078'), 0, 0.9, 0.04, nb + 0.06, 1.8, 9.1); qn.setze(braun, 0, 3.75, 4.53, nb, 0.14, 0.08);
+  netz(n, new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-nb / 2, 0), new T.Vector2(nb / 2, 0), new T.Vector2(0, rise)]), { depth: 9, bevelEnabled: false }), creme, 0, nh, -4.5);
+  for (const s of [-1, 1]) for (const [material, h, d, lang] of [[m('#8d4434'), 0.14, 0.22, l], [schnee, 0.36, 0.2, l * 0.96]]) qn.setze(material, s * nb / 4 + s * h * 0.5, nh + rise / 2 + h, 0.1, lang, d, 9.6, 0, -s * w);
+  for (const [x, y, an] of [[-2, 4.8, true], [0.2, 4.8, false], [2.2, 4.8, true], [-2, 2.75, false], [0.2, 2.75, true], [2.2, 2.75, true], [0, 7.4, true]]) { qn.setze(weiss, x, y, 4.54, 1.08, 1.3, 0.08); qn.setze(an ? warm : dunkelglas, x, y, 4.58, 0.92, 1.14, 0.08); qn.setze(weiss, x, y, 4.63, 0.05, 1.14, 0.03); qn.setze(schnee, x, y - 0.68, 4.64, 1.15, 0.09, 0.22); }
+  qn.setze(braun, 1.2, nh + rise + 0.1, -1.5, 0.7, 1.8, 0.7); qn.setze(schnee, 1.2, nh + rise + 1.07, -1.5, 0.8, 0.16, 0.8);
+  qn.fertig();
+  n.position.set(-15, 0, -12.5); n.rotation.y = 0.22; scene.add(n);
+
+  // Gehweg, Straße mit halb zugeschneiter Bus-Markierung
+  q.setze(m(0xbccbea), 0, 0.03, -1.1, 60, 0.12, 3.4);
+  q.setze(m(0x93a3cb), 0, 0.01, 4, 70, 0.08, 5.6); q.setze(schnee, 0, 0.05, 1, 70, 0.14, 0.42);
+  const spur = netz(scene, new T.PlaneGeometry(3.4, 1.38), m(0xffffff, { transparent: true, opacity: 0.75, depthWrite: false, map: leinwand(640, 260, x => { x.fillStyle = '#fff'; x.font = '700 270px Text, sans-serif'; x.textAlign = 'center'; x.letterSpacing = '24px'; x.fillText('BUS', 332, 226, 600); }) }), 2.1, 0.06, 3.7);
+  spur.rotation.x = -Math.PI / 2; spur.castShadow = false;
+
+  // Haltestelle mit Fahrplan
+  const hx = 4.05, hz = -1;
+  netz(scene, new T.CylinderGeometry(0.065, 0.065, 3.5, 10), gelb, hx, 1.8, hz);
+  q.setze(weiss, hx + 0.47, 2.92, hz, 0.84, 1.24, 0.05); q.setze(schnee, hx + 0.47, 3.58, hz, 0.88, 0.1, 0.14);
+  netz(scene, new T.PlaneGeometry(0.8, 1.2), leuchtbild(haltestelle(schild)), hx + 0.47, 2.92, hz + 0.035).castShadow = false;
+  q.setze(weiss, hx, 1.45, hz + 0.08, 0.56, 0.84, 0.05); q.setze(m('#e2652f'), hx, 1.8, hz + 0.11, 0.56, 0.12, 0.02);
+  for (let i = 0; i < 5; i++) q.setze(kante, hx, 1.62 - i * 0.12, hz + 0.11, 0.42, 0.03, 0.02);
+
+  // Zwei weiße Briefkästen und Findlinge vor der Glasfront
+  for (const x of [-2.5, -1.75]) { q.setze(weiss, x, 0.5, z + 0.75, 0.14, 0.8, 0.12); q.setze(weiss, x, 1.05, z + 0.78, 0.6, 0.55, 0.26); q.setze(kante, x, 1.18, z + 0.92, 0.4, 0.04, 0.01); q.setze(schnee, x, 1.37, z + 0.78, 0.64, 0.1, 0.3); }
+  [[-3.6, 0.42], [-3.05, 0.3], [-0.95, 0.36], [-0.45, 0.28]].forEach(([x, r], i) => { netz(scene, new T.DodecahedronGeometry(r), stein, x, r * 0.5, z + 0.75 + (i % 2) * 0.15).scale.y = 0.75; netz(scene, new T.SphereGeometry(r * 0.75, 12, 7), schnee, x, r * 0.98, z + 0.75 + (i % 2) * 0.15).scale.y = 0.3; });
+
+  kahlbaum(q, 8.6, -1.6, 6.4, 5); kahlbaum(q, 15, -1.6, 6.8, 8); kahlbaum(q, -11.6, -4.4, 5.8, 3);
+  q.fertig();
+  tanne(scene, -8.2, -12, 5.4); tanne(scene, -6.9, -15, 6.4); tanne(scene, -10.2, -16, 5.8);
+  auto(scene, -8.7, -5.2, 0xf1f2f5, -0.2); auto(scene, 11.6, -2.6, 0x5f93b8, 0.03);
+  laterne(scene, -5.6, -1.9);
+  return {
+    scene, bewege: schneefall(scene), massstab: 0.82, tropisch: false,
+    park: { ort: v(-6.7, 0.05, 2.3), blick: 0.05 }, santa: v(3, 0.09, -1.5), santaBlick: -1.15,
+    ziele: [v(0.95, 0.14, -3.35), v(1.65, 0.14, -3.05), v(2.3, 0.14, -3.4), v(1.4, 0.64, -3.25)], quelle: null,
+    kamera: { weit: [v(-3, 4.6, 18), v(-3.2, 4.4, -2)], land: [v(-4.3, 3.8, 15), v(-3.8, 3.5, -1)], nah: [v(3.1, 2.7, 7.2), v(1, 2.35, -3)] },
+  };
 }
 
 function hotelszene({ schild = '' }) {
